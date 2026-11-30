@@ -35,8 +35,8 @@ ARROW_BOOST_COLS = {3: 1.4, 4: 1.4, 5: 1.4}
 # spin collected ~1.38 extra spins on average (every refilled cell can draw a
 # Scatter), so the Bonus never ran out of spins - see README.
 REEL_SPECS = {  # accepted 2026-11-11: Normal LH8 (BON_S*), Super SP17 (SUPX_*), Epic EP34 (EPX_*); older f17 reels kept
-    "BR0": dict(removed=0, wild=2.0, sc=0.9, weapon=0.6, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),
-    "ANTE": dict(removed=0, wild=2.0, sc=2.0, weapon=0.6, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),
+    "BR0": dict(removed=0, wild=1.3, sc=0.9, weapon=0.3, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),  # BS15 (2026-11-30)
+    "ANTE": dict(removed=0, wild=1.7, sc=2.0, weapon=0.45, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),  # BS16 (2026-11-30)
     "HERO": dict(removed=4, wild=0.8, sc=0.0, weapon=0.0),  # Heroic HR30 (2026-11-19)
     "BON_S1": dict(removed=0, wild=1.7, sc=0.34, weapon=1.9, shape={'L1': 40, 'L2': 40, 'L3': 40, 'L4': 40, 'H1': 24, 'H2': 23, 'H3': 21, 'H4': 19, 'H5': 16}, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}, weapon_adjust={'0': {'BM': -1, 'SW': -1}, '1': {'BM': -1, 'SW': -1}, '2': {'BM': -1, 'SW': -1}, '3': {'BM': -1}, '4': {'BM': -1}, '5': {'BM': -1}}),
     "BON_S2": dict(removed=1, wild=1.8, sc=0.34, weapon=3.3, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}, weapon_adjust={'0': {'LT': -1}, '1': {'LT': -1}, '2': {'LT': -1}, '3': {'LT': -1}, '4': {'LT': -1}, '5': {'LT': -1}}),
@@ -66,6 +66,14 @@ REEL_SPECS = {  # accepted 2026-11-11: Normal LH8 (BON_S*), Super SP17 (SUPX_*),
     "EPX_S5": dict(removed=4, wild=0.4, sc=0.45, weapon=2.2, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}),
     "EPX_E": dict(removed=4, wild=0.4, sc=0.45, weapon=2.2, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}),
 }
+# Legendary WY66 (accepted 2026-11-30): ways reels built from the BON stage reels; all 9 symbols, odd columns mostly
+# low symbols / even columns mostly high symbols (fewer connections, 2-3 ways per win), weapons 6%, Wild 2.0 / 2.3%.
+_LEG_LOW = {"L1": 40, "L2": 40, "L3": 40, "L4": 40, "H1": 1.5, "H2": 1.5, "H3": 1.5, "H4": 1.5, "H5": 1.5}
+_LEG_HIGH = {"L1": 1.5, "L2": 1.5, "L3": 1.5, "L4": 1.5, "H1": 40, "H2": 35, "H3": 30, "H4": 25, "H5": 20}
+for _k, _src, _wild in ((1, "BON_S1", 2.0), (2, "BON_S2", 2.3), (3, "BON_S3", 2.3), (4, "BON_S4", 2.3),
+                        (5, "BON_S5", 2.0), (6, "BON_E", 2.0)):
+    REEL_SPECS[f"LEG_{_k}"] = {**REEL_SPECS[_src], "wild": _wild, "removed": 0, "weapon": 6.0,
+                               "col_shape": {str(c): (_LEG_LOW if c % 2 == 0 else _LEG_HIGH) for c in range(6)}}
 
 
 def seed_for(name, col):
@@ -106,11 +114,37 @@ def build_column(name, col, spec):
         counts[sym] = max(0, counts.get(sym, 0) + dk)
     placed = place_specials(n, counts, rng)
     # optional per-reel symbol shape (tuning); default SHAPE
-    shape = {k: v for k, v in spec.get("shape", SHAPE).items() if k not in LOWS[: spec["removed"]]}
+    shape = spec.get("col_shape", {}).get(str(col)) or spec.get("shape", SHAPE)  # per-column shape (Legendary ways)
+    shape = {k: v for k, v in shape.items() if k not in LOWS[: spec["removed"]]}
     n_fill = n - len(placed)
     n_wild = min(n_fill, round(spec["wild"] / 100 * n))
-    filler = ["W"] * n_wild + rng.choices(list(shape), weights=list(shape.values()), k=n_fill - n_wild)
-    rng.shuffle(filler)
+    # symbols in runs of `stack` (Legendary ways, 2026-11-30: fewer symbols per window); a [lo, hi] range draws each
+    # run's length; a dict gives it per column {col: n or [lo, hi]}
+    stack = spec.get("stack", 1)
+    if isinstance(stack, dict):
+        stack = stack.get(str(col), stack.get(col, 1))
+    lo, hi = (stack, stack) if isinstance(stack, int) else stack
+    groups = spec.get("groups")  # Legendary ways (2026-11-30): the strip alternates segments of `seg` cells, each drawn
+    if groups:                   # only from one symbol group, so neighbouring reels often show different groups (dead)
+        seg, out, g = spec.get("seg", 8), [], (col + rng.randrange(len(groups))) % len(groups)
+        while len(out) < n_fill - n_wild:
+            pool = {k: v for k, v in shape.items() if k in groups[g % len(groups)]}
+            out += rng.choices(list(pool), weights=list(pool.values()), k=min(seg, n_fill - n_wild - len(out)))
+            g += 1
+        for _ in range(n_wild):  # Wilds as single cells at random spots
+            out.insert(rng.randrange(len(out) + 1), "W")
+        filler = out
+    elif hi > 1:
+        blocks, need = [["W"]] * n_wild, n_fill - n_wild
+        while need > 0:
+            k = min(rng.randint(lo, hi), need)
+            blocks.append([rng.choices(list(shape), weights=list(shape.values()))[0]] * k)
+            need -= k
+        rng.shuffle(blocks)
+        filler = [x for b in blocks for x in b]
+    else:
+        filler = ["W"] * n_wild + rng.choices(list(shape), weights=list(shape.values()), k=n_fill - n_wild)
+        rng.shuffle(filler)
     it = iter(filler)
     return [placed[r] if r in placed else next(it) for r in range(n)]
 

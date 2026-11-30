@@ -1,0 +1,19 @@
+{
+ "_reel_specs": {
+  "BR0": {
+   "weapon": 0.3,
+   "wild": 1.3
+  },
+  "ANTE": {
+   "weapon": 0.3,
+   "wild": 2.0
+  }
+ },
+ "stage_hp_weights": {
+  "0": {
+   "10": 1,
+   "15": 2,
+   "20": 7
+  }
+ }
+}

@@ -29,7 +29,7 @@ from optimization_program.optimization_config import (
 
 TARGET = 0.967  # 96.7% RTP for every bet mode (designer, 2026-10-07)
 MIN_MW_PROB = 2e-5  # below this per-round Max Win probability a separate Max Win fence would be empty
-TIER_ORDER = ("epic", "super", "bonus")  # rarest first; the last tier present is named "freegame"
+TIER_ORDER = ("legendary", "epic", "super", "bonus")  # rarest first; the last tier present is named "freegame"
 
 
 def _mw_book_tiers(mode):
@@ -151,6 +151,8 @@ class OptimizationSetup:
             mix = cfg.tier_mix[mode]
             tot = sum(mix.values())
             prob = {cfg.scatter_to_tier[n]: w / tot for n, w in mix.items()}
+            # TODO buy_gap_to_maxwin (designer 2026-11-26): the gap should pay as extra Max Win books; until the
+            # optimizer fence for it is built, it is still spread over every book (extra_per_book).
             gap = TARGET * cost[mode] - sum(p * cfg.tier_mean_targets[t] for t, p in prob.items())
             have = _mw_book_tiers(mode)
             mw_tiers = None if have is None else {t for t, p in prob.items()
@@ -180,7 +182,7 @@ class OptimizationSetup:
                      **{k: v for k, v in conds.items() if not k.startswith("wincap")},
                      "0": ConstructConditions(rtp=0, av_win=0, search_conditions=0).return_dict()}
             # base game proper (line wins, Treasure at stage 0) pays the rest - the designer's "gap"
-            conds["basegame"] = ConstructConditions(hr=3.5, rtp=0.0).return_dict()
+            conds["basegame"] = ConstructConditions(hr=cfg.basegame_fence_hr[mode], rtp=0.0).return_dict()
             opt[mode] = {
                 "conditions": _close(conds, "basegame"),
                 "scaling": ConstructScaling([]).return_dict(),

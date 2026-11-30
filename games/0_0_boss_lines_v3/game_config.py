@@ -452,6 +452,19 @@ class GameConfig(Config):
         # Wilds carrying a multiplier (>= 2x) guaranteed on each free spin's opening board, {tier: n}
         # (document section 9: Legendary >= 5).
         self.bonus_min_multi_wilds = {}
+        # Tiers where those Wilds need not carry a multiplier (any Wild counts, x1 allowed); designer 2026-11-22: Legendary.
+        self.bonus_min_wilds_any_multi = ()
+        # Wild Collect (designer 2026-11-29, Legendary): every Wild the reels land in a free spin is collected (not power Wilds); the next
+        # free spin drops that many Wilds once on random basic cells (dropped Wilds are not collected again). Line pay +
+        # chest bags pay x (Wilds collected before this spin + 1); Treasure is not multiplied. Replaces the Global.
+        self.wild_collect_tiers = ()
+        # Wild Collect: the collected Wilds drop on the next spin (False = designer 2026-11-30: no drop, the landed Wilds
+        # only raise the multi).
+        self.wild_collect_drop = True
+        # Bonus tiers paid by ways instead of paylines (designer 2026-11-30: Legendary; common paytable).
+        self.ways_tiers = ()
+        # Lowest chest per Bonus tier (chest_rule "v4"; lower chests in the stage set go up to it), {tier: chest}.
+        self.tier_min_chest = {}
         # Tiers whose whole screen is lit from the start (Q25: Epic; document section 9: Legendary too).
         self.full_lit_tiers = ["epic"]
         self.scatter_to_tier = {3: "bonus", 4: "super", 5: "epic"}
@@ -479,6 +492,16 @@ class GameConfig(Config):
         # base/ante: tiers whose Max Win books get their own exact-rate fence (the others keep their Max Win books
         # inside the tier fence, so the tier mean incl. Max Win is exact and its Max Win rate is free).
         self.base_maxwin_fence_tiers = ("epic",)
+        # Scatter cap on boards that can trigger a Bonus (base / ante / buy draws, outside Bonus); None = the
+        # max_scatters_on_board cap. Designer 2026-11-26: 6 (Legendary) there, Bonus refills keep 5.
+        self.trigger_max_scatters = None
+        # Optimizer "basegame" fence hr per mode (1 / share of paying base-game books); designer 2026-11-26:
+        # dead spins >= 75% incl. the Bonus entries.
+        self.basegame_fence_hr = {"base": 3.5, "ante": 3.5}
+        # Buy modes: the gap between cost x RTP and the tier mix pays as extra Max Win books (designer 2026-11-26)
+        # instead of a shifted Epic share plus a per-book extra (2026-10-19).
+        self.buy_gap_to_maxwin = False
+        self.tier_mean_targets = {"bonus": 91.0, "super": 245.0, "epic": 2045.0}
         # Designer 2026-10-08: minimum total Bonus win per tier, topped up at Bonus end.
         self.bonus_min_total_win = {"epic": 600.0}
         # "topup": the shortfall is paid at Bonus end (bonusMinWin event). "reject" (designer 2026-11-09): a Bonus
@@ -841,7 +864,8 @@ class GameConfig(Config):
         # ---- Reels ------------------------------------------------------------------
         reel_files = ["BR0", "ANTE", "HERO", "BON_S1", "BON_S2", "BON_S3", "BON_S4", "BON_S5", "BON_E",
                       "SUP_S2", "SUP_S3", "SUP_S4", "SUP_S5", "SUP_E", "EPI_S3", "EPI_S4", "EPI_S5", "EPI_E",
-                      "SUPX_S1", "SUPX_S2", "SUPX_S3", "SUPX_S4", "SUPX_S5", "SUPX_E", "EPX_S1", "EPX_S2", "EPX_S3", "EPX_S4", "EPX_S5", "EPX_E"]
+                      "SUPX_S1", "SUPX_S2", "SUPX_S3", "SUPX_S4", "SUPX_S5", "SUPX_E", "EPX_S1", "EPX_S2", "EPX_S3", "EPX_S4", "EPX_S5", "EPX_E",
+                      "LEG_1", "LEG_2", "LEG_3", "LEG_4", "LEG_5", "LEG_6"]
         self.reels = {name: self.read_reels_csv(os.path.join(self.reels_path, f"{name}.csv")) for name in reel_files}
         self.bonus_stage_reel = {1: "BON_S1", 2: "BON_S2", 3: "BON_S3", 4: "BON_S4", 5: "BON_S5", ENDLESS: "BON_E"}
         # Super / Epic use their own stage reels (tuning only, 2026-10-08); Bonus uses bonus_stage_reel.
@@ -857,6 +881,7 @@ class GameConfig(Config):
         if os.environ.get("BL3_RULE_DEFAULTS") != "1":
             self.accepted_tuning_2026_11_11()
             self.accepted_tuning_2026_11_19()
+            self.designer_targets_2026_11_26()
 
         # ---- Bet modes ----------------------------------------------------------------
         def cond(base_reel, **extra):
@@ -868,7 +893,7 @@ class GameConfig(Config):
         maxwin = self.wincap
         # Scatter mix of the base/ante "freegame" BOOKS only: enough Super/Epic books for the optimizer's
         # tier fences, which then set the real trigger rates (tier_trigger_rate). Not a game rule.
-        self.base_book_scatter_mix = {3: 60, 4: 25, 5: 15}
+        self.base_book_scatter_mix = getattr(self, "base_book_scatter_mix", None) or {3: 60, 4: 25, 5: 15}
         self.bet_modes = []
         for name, cost, reel in (("base", 1.0, "BR0"), ("ante", 3.0, "ANTE")):
             self.bet_modes.append(BetMode(
@@ -899,8 +924,9 @@ class GameConfig(Config):
         # Designer 2026-10-19: close that gap through the tier mix, not by adding it to every tier mean, so each
         # tier mean is exact: the Epic share grows by the gap / (2045 - lowest tier mean), taken from the lowest
         # tier (buy3 Epic 0.10256%, buy4 Epic 2.50556%, Random Bonus Epic 13.01%).
-        self.tier_mean_targets = {"bonus": 91.0, "super": 245.0, "epic": 2045.0}
         for mode, cost in (("buy3", 100.0), ("buy4", 300.0), ("random_bonus", 400.0)):
+            if self.buy_gap_to_maxwin:  # designer 2026-11-26: the mix is exact, the gap goes to Max Win
+                break
             mix = self.tier_mix[mode]
             tot = sum(mix.values())
             mean = {n: self.tier_mean_targets[self.scatter_to_tier[n]] for n in mix}
@@ -1000,3 +1026,51 @@ class GameConfig(Config):
         self.feature_heroic_chance = 0.608
         self.feature_mean_targets = {'heroic': 426.6, 'treasure_hunt': 571.9}
         self.feature_maxwin_rates = {'heroic': 0.00256, 'treasure_hunt': 0.0021}  # measured (20k / 10k), long run pending
+
+    def designer_targets_2026_11_26(self) -> None:
+        """Mode table of 2026-11-26 (designer Google Sheet, tab "Tỷ lệ"; tuning/targets/mode_rates_2026-11-26.csv).
+        Tier means Bonus 91 / Super 250 / Epic 2050 / Legendary 3850 (Legendary only used in the RTP sums, not tuned
+        yet). 6 Scatters (Legendary) possible on trigger boards. Buy-mode gaps go to Max Win. Dead spins >= 75%."""
+        self.tier_mean_targets = {"bonus": 91.0, "super": 250.0, "epic": 2050.0, "legendary": 3850.0}
+        self.scatter_to_tier = {3: "bonus", 4: "super", 5: "epic", 6: "legendary"}
+        self.trigger_max_scatters = 6
+        # natural trigger rate per spin; ante = 5 x base (3+ Scatters 5 times as often)
+        base = {"bonus": 0.002, "super": 1 / 3000, "epic": 1 / 15000, "legendary": 1 / 45000}
+        self.tier_trigger_rate = {"base": base, "ante": {t: 5 * p for t, p in base.items()}}
+        self.tier_mix = {"buy3": {3: 98.0, 4: 1.9, 5: 0.08, 6: 0.02}, "buy4": {4: 98.0, 5: 1.8, 6: 0.2},
+                         "random_bonus": {3: 50.0, 4: 40.0, 5: 8.0, 6: 2.0}}
+        self.buy_gap_to_maxwin = True
+        self.base_book_scatter_mix = {3: 55, 4: 25, 5: 12, 6: 8}  # optimizer books only (enough Legendary books)
+        # Legendary Max Win rate: no target yet (0 = its Max Win books stay inside its tier fence)
+        self.tier_maxwin_rate = {**self.tier_maxwin_rate, "epic": 0.005, "legendary": 0.02}  # designer 2026-11-29/30: Epic 0.5%, Legendary 2%
+        self.basegame_fence_hr = {"base": 4.2, "ante": 4.4}  # dead 75.7% / 75.3% incl. the Bonus entries
+        # Feature 50/50; Treasure hunt Bonus entries 2.2 / 1 / 0.2 / 0.1 % of Treasure hunt spins (inside its 564x).
+        self.feature_heroic_chance = 0.5
+        self.feature_mean_targets = {"heroic": 403.0, "treasure_hunt": 564.0}
+        self.feature_bonus_entry = {"bonus": (0.022, 260.0), "super": (0.01, 720.0)}  # avg pay: re-measure
+        # Legendary (designer 2026-11-29): Wild Collect, starts at stage 1, chests >= blue, Treasure coins >= silver (5x)
+        self.wild_collect_tiers = ("legendary",)
+        self.tier_min_chest = {"legendary": "bac"}  # blue chest or better
+        self.wild_collect_drop = False  # 2026-11-30: no drop, each landed Wild only adds 1 to the multi
+        self.ways_tiers = ("legendary",)  # 2026-11-30: Legendary pays ways (common paytable)
+        # WY66 (accepted 2026-11-30, tuning/overrides/WY66.json): LEG_* reels (gen_reels), no cascade after the 2nd
+        # connecting pass, Epic-style big spins + rescue Scatter toward the 1800 floor
+        self.tier_stage_reel = {**self.tier_stage_reel, "legendary": {s: f"LEG_{s}" for s in range(1, 7)}}
+        self.bonus_big_spins = {**self.bonus_big_spins, "legendary": {
+            "pace": 1800, "chance": 0.8, "burst_weights": {1: 60, 2: 40}, "max_bursts": 2,
+            "type_weights": {"wilds": 0, "weapons": 70, "line": 30}, "min_multi_wilds": 2, "min_weapons": 3, "from_spin": 3}}
+        self.bonus_rescue_scatter = {**self.bonus_rescue_scatter, "legendary": {"spins_left": 2, "below": 1800.0, "max": 3}}
+        self.bonus_min_total_win = {**self.bonus_min_total_win, "legendary": [1800.0, 2000.0]}  # 2026-11-30: Legendary >= 1800x, topped up to 1800-2000
+        self.bonus_tiers = {**self.bonus_tiers, "legendary": {"spins": 10, "start_stage": 1}}
+        # Accepted 2026-11-30 (designer table): Epic EP37 = Treasure coins >= 20x x1.75 in every Epic stage
+        # (tuning/overrides/EP37.json), Heroic HR33 = flatter Heroic Wild multis (HR33.json), base BS15 / ante BS16
+        # (gen_reels BR0 / ANTE + stage-0 HP 10/15/20 weights 1/2/7, tuning/results/base_BS11_2026-11-26.md)
+        self.stage_coin_value_weights = {**self.stage_coin_value_weights, "epic": {4: {5: 0.1402850865, 6: 0.1280621773, 8: 0.1109050988, 10: 0.099196536, 12: 0.090553634, 15: 0.0809936325, 20: 0.02004279479833995, 25: 0.01765822448091702, 30: 0.015922071573500365, 40: 0.01352314611522147, 50: 0.010547594633505445, 100: 0.001992649537003627, 150: 0.001582968283698599, 200: 0.0013444677303413198, 250: 0.0011845111052250286, 500: 0.0001980906778474576, 1000: 9.904534263795098e-05, 25000: 5.9e-06}, 5: {20: 0.22044818852875003, 25: 0.1971748540125, 30: 0.17999519219500001, 40: 0.056116947240899995, 50: 0.018890458135634353, 100: 0.0044202317309752544, 150: 0.001801132357894284, 200: 0.0009525934582000181, 250: 0.0005812065038152178, 500: 0.0003056222286062966, 1000: 0.0001528111143031483, 25000: 1.7e-05}, 6: {20: 0.22044818852875003, 25: 0.1971748540125, 30: 0.17999519219500001, 40: 0.056116947240899995, 50: 0.018890458135634353, 100: 0.0044202317309752544, 150: 0.001801132357894284, 200: 0.0009525934582000181, 250: 0.0005812065038152178, 500: 0.0003056222286062966, 1000: 0.0001528111143031483, 25000: 1.7e-05}, 1: {0.2: 0.3749999842, 0.5: 0.2730849464, 1: 0.1280804812, 2: 0.06761095014375533, 3: 0.04341828909098588, 4: 0.031710437159544885, 5: 0.022000595729274573, 6: 0.018027887216871628, 8: 0.013166621620259805, 10: 0.010318572806773795, 12: 0.008455319538101571, 15: 0.006626364118857974, 20: 0.008469209446719453, 25: 0.006637249592820411, 30: 0.005438742942168418, 40: 0.0039721721476683805, 50: 0.0031129585637476183, 100: 0.0014600189841825185, 150: 0.0009375925835077841, 200: 0.0006847684519488518, 250: 0.0005366473897165037, 500: 0.00025169473156354824, 1000: 0.00011804819358885464, 25000: 4.2e-08}, 2: {0.5: 0.4249999715, 1: 0.1555632073, 2: 0.09851137391966304, 3: 0.07036887971149453, 4: 0.055426437465268555, 5: 0.08256978223046799, 6: 0.07097790711933258, 8: 0.05590614142971027, 10: 0.04645706057134024, 12: 0.03993500819625629, 15: 0.033185318283496225, 20: 0.03201978454915835, 25: 0.026607900947287006, 30: 0.022872448774009704, 40: 0.01801561090932117, 50: 0.014970668836031088, 100: 0.00842309676418768, 150: 0.00601680665205531, 200: 0.004739171026687511, 250: 0.00393817118373038, 500: 0.0022157724351199257, 1000: 0.001246682193958183, 25000: 6.7e-08}, 3: {0.5: 0.4249999715, 1: 0.1555632073, 2: 0.09851137391966304, 3: 0.07036887971149453, 4: 0.055426437465268555, 5: 0.08256978223046799, 6: 0.07097790711933258, 8: 0.05590614142971027, 10: 0.04645706057134024, 12: 0.03993500819625629, 15: 0.033185318283496225, 20: 0.019211870729495015, 25: 0.0159647405683722, 30: 0.013723469264405819, 40: 0.010809366545592702, 50: 0.008982401301618651, 100: 0.005053858058512608, 150: 0.0036100839912331854, 200: 0.002843502616012506, 250: 0.0023629027102382285, 500: 0.0013294634610719553, 1000: 0.0007480093163749098, 25000: 6.7e-08}}}
+        self.tier_weights["heroic"] = {**self.tier_weights["heroic"],
+                                       "wild_multi_weights": {2: 93, 3: 5.8, 4: 0.85, 5: 0.28, 10: 0.07}}
+        self.stage_hp_weights = {**self.stage_hp_weights, 0: {10: 1, 15: 2, 20: 7}}
+        self.tier_stage_min_coin = {**self.tier_stage_min_coin,
+                                    "legendary": {s: max(5, v) for s, v in self.stage_min_coin.items()}}
+        self.tier_weights["legendary"] = {**self.tier_weights.get("legendary", {}),
+                                          "wild_multi_weights": {1: 1}, "chest_gift_multi_chance": {},
+                                          "chain_block": {s: [1, 1.0] for s in range(1, 7)}}

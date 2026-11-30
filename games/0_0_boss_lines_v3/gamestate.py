@@ -80,15 +80,28 @@ class GameState(GameStateOverride):
                 self.board[c][r], self.board[c][rr] = self.board[c][rr], self.board[c][r]
 
     def guarantee_multi_wilds(self, n: int) -> None:
-        """Turn basic cells into Wilds carrying a >= 2x multiplier until the board has `n` of them."""
-        have = sum(1 for c, r in self.all_cells() if self.is_wild(self.board[c][r]) and (self.board[c][r].prize or 1) >= 2)
+        """Turn basic cells into Wilds carrying a >= 2x multiplier until the board has `n` of them. Tiers in
+        bonus_min_wilds_any_multi (designer 2026-11-22, Legendary): any Wild counts and the added Wilds draw their
+        multiplier from the normal table (x1 allowed)."""
+        any_multi = getattr(self, "bonus_tier", None) in self.config.bonus_min_wilds_any_multi
+        have = sum(1 for c, r in self.all_cells() if self.is_wild(self.board[c][r])
+                   and (any_multi or (self.board[c][r].prize or 1) >= 2))
         cand = [(c, r) for c, r in self.all_cells() if self.is_basic(self.board[c][r])]
         random.shuffle(cand)
-        table = {k: w for k, w in self.weights("wild_multi_weights").items() if k >= 2} or {2: 1}
+        table = {k: w for k, w in self.weights("wild_multi_weights").items() if any_multi or k >= 2} or {2: 1}
         for c, r in cand[:max(0, n - have)]:
             sym = self.make_symbol("W")
             sym.prize = get_random_outcome(table)
             self.board[c][r] = sym
+
+    def drop_collected_wilds(self, n: int) -> None:
+        """Wild Collect: the Wilds collected last spin land once on random basic cells (never collected again)."""
+        cand = [(c, r) for c, r in self.all_cells() if self.is_basic(self.board[c][r])]
+        cells = random.sample(cand, min(n, len(cand)))
+        for c, r in cells:
+            self.board[c][r] = self.make_symbol("W")
+        self.wc_dropped = set(cells)  # own marker: dropped Wilds, never collected again
+        emit(self, "wildCollectDrop", cells=[pos(self, c, r) for c, r in sorted(cells)], collected=self.wc_total)
 
     def guarantee_line(self) -> None:
         """Dead-spin guard "line": if the opening board connects nothing, the first 3 cells of a random payline
@@ -107,10 +120,13 @@ class GameState(GameStateOverride):
                 return
 
     def play_one_spin(self, reel, force_scatters=None, min_wild_weapon=0, min_weapons=0, sure_line=False,
-                      min_multi_wilds=0) -> None:
+                      min_multi_wilds=0, drop_wilds=0) -> None:
         """Opening board -> steps (1)-(9) -> Treasure. (Hold and Spin removed by the designer 2026-10-07.)"""
         self.begin_spin()
         self.draw_board(reel, force_scatters)
+        self.wc_landed = sum(1 for c, r in self.all_cells() if self.is_wild(self.board[c][r]))
+        if drop_wilds:
+            self.drop_collected_wilds(drop_wilds)
         if min_wild_weapon:
             self._guarantee_wild_or_weapon(min_wild_weapon)
         if min_weapons:
@@ -226,7 +242,7 @@ class GameState(GameStateOverride):
         if th:  # Treasure hunt (2026-11-18): Scatters come from Treasure, up to max(th) (6 = Legendary)
             n = min(self.scatter_count(), max(th))
             return th.get(n), n
-        n = min(self.scatter_count(), self.config.max_scatters_on_board)
+        n = min(self.scatter_count(), self.scatter_cap())
         return self.config.scatter_to_tier.get(n), n
 
     def maybe_enter_bonus(self, cond) -> None:
@@ -288,8 +304,12 @@ class GameState(GameStateOverride):
 
     def bonus_min_win_topup(self, tier: str) -> None:
         """Designer 2026-10-08: a tier's Bonus pays at least bonus_min_total_win[tier]
-        (Epic 600x). The shortfall is paid at Bonus end as its own event."""
+        (Epic 600x). The shortfall is paid at Bonus end as its own event. A [lo, hi] floor (designer 2026-11-30,
+        Legendary 1800-2000): a Bonus under lo is topped up to a random total in lo..hi, not always exactly lo."""
         floor = self.config.bonus_min_total_win.get(tier, 0)
+        target = floor
+        if isinstance(floor, (list, tuple)):
+            floor, target = floor[0], round(random.uniform(floor[0], floor[1]), 2)
         won = self.win_manager.freegame_wins
         if not floor or self.wincap_triggered or won >= floor:
             return
@@ -300,8 +320,8 @@ class GameState(GameStateOverride):
             self.floor_rerolls = getattr(self, "floor_rerolls", 0) + 1
             return
         self.win_manager.reset_spin_win()
-        paid = self.award(floor - won)
-        emit(self, "bonusMinWin", tier=tier, floor=floor, topUp=round(paid, 2))
+        paid = self.award(target - won)
+        emit(self, "bonusMinWin", tier=tier, floor=floor, target=target, topUp=round(paid, 2))
         self.win_manager.update_gametype_wins(self.gametype)
 
     def stage_reel(self) -> str:
@@ -322,6 +342,7 @@ class GameState(GameStateOverride):
         if cfg.tumble_multi:
             self.reset_tumble("bonus")
         self.reserve = {p: 0 for p in cfg.power_names}
+        self.wc_total, self.wc_pending = 0, 0  # Wild Collect (wild_collect_tiers)
         # Q25: lit cells reset, except the Scatter cells that triggered the Bonus
         self.lit = set(self.all_cells()) if tier in cfg.full_lit_tiers else set(trigger_cells)
         self.last_endless_hp = None
@@ -388,8 +409,9 @@ class GameState(GameStateOverride):
                 rescues += 1
                 emit(self, "rescueScatter", spin=spin_no, won=round(self.win_manager.freegame_wins, 2))
             hp_before = sum(b["hp"] for b in self.bosses)
+            drop, self.wc_pending = (self.wc_pending if cfg.wild_collect_drop else 0), 0
             self.play_one_spin(reel, force_scatters=force_sc, min_weapons=n_weapons, sure_line=sure_line,
-                               min_multi_wilds=min_mw)
+                               min_multi_wilds=min_mw, drop_wilds=drop)
             dead = self.win_manager.spin_win <= 0 and sum(b["hp"] for b in self.bosses) == hp_before and not self.stage_cleared
             dead_streak = dead_streak + 1 if dead else 0
             self.win_manager.update_gametype_wins(self.gametype)

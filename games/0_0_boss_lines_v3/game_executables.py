@@ -69,9 +69,14 @@ class GameExecutables(GameCalculations):
             f *= m
         return f
 
+    def wild_collecting(self) -> bool:
+        return getattr(self, "in_bonus", False) and self.bonus_tier in self.config.wild_collect_tiers
+
     def tumble_factor(self) -> float:
         """Sum of the collected Wild multis (1 if none), times each boss multi, left to right.
         tumble_combine "add": this spin's part + the Global accumulated earlier in the reset scope (at least 1)."""
+        if self.wild_collecting():
+            return self.wc_total + 1
         cap = self.weights("tumble_factor_cap")
         if isinstance(cap, dict):  # per stage {stage: cap}
             cap = cap.get(self.stage, cap.get(str(self.stage), 0))
@@ -96,6 +101,12 @@ class GameExecutables(GameCalculations):
             paid = self.award(base * f)
             emit(self, "tumbleWin", base=round(base, 4), wildSum=self.tumble_wild, bossMults=list(self.tumble_boss),
                  multi=f, paid=round(paid, 4), **({"globalBefore": self.tumble_acc} if add else {}))
+        if self.wild_collecting():  # only Wilds the reels landed this spin are collected (not dropped / power Wilds)
+            new = self.wc_landed
+            if new:
+                self.wc_total += new
+                self.wc_pending = new
+                emit(self, "wildCollect", added=new, total=self.wc_total, multi=self.wc_total + 1)
         if add:  # this spin's part joins the accumulated Global; the next spin collects afresh
             part = self.tumble_spin_part()
             if self.weights("tumble_acc_rule") == "if2x" and part < 2:
@@ -199,6 +210,10 @@ class GameExecutables(GameCalculations):
             key = "heroic" if getattr(self, "heroic", False) else stage
             chest_set = list(sets.get(key, sets.get(str(key), ["dong"] * 3)))
             random.shuffle(chest_set)
+            low = self.config.tier_min_chest.get(self.bonus_tier) if getattr(self, "in_bonus", False) else None
+            if low:  # designer 2026-11-29 (Legendary): no chest below this one
+                order = self.config.chest_order_v4
+                chest_set = [max(ch, low, key=order.index) for ch in chest_set]
         heroic = getattr(self, "heroic", False)
         if heroic and self.config.heroic_chest_weights:  # designer 2026-11-15: each boss's chest drawn on its own
             chest_set = [get_random_outcome(self.config.heroic_chest_weights) for _ in zones]

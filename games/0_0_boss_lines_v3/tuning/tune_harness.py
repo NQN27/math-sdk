@@ -96,7 +96,7 @@ def _one(gs, cfg, tier, i):
         cfg.feature_heroic_chance = 1.0 if tier == "feature_heroic" else 0.0
         gs.run_feature_spin(gs.get_current_distribution_conditions())
         return
-    n = {"bonus": 3, "super": 4, "epic": 5}[tier]
+    n = {"bonus": 3, "super": 4, "epic": 5, "legendary": 6}[tier]
     gs.floor_rerolls = 0
     for _ in range(10000):  # bonus_min_total_win_mode "reject": a Bonus under the floor is simulated again
         cols = random.sample(range(6), n)

@@ -71,14 +71,20 @@ class GameCalculations(Executables):
     def scatter_count(self) -> int:
         return sum(1 for c in range(6) for r in range(5) if self.is_scatter(self.board[c][r]))
 
+    def scatter_cap(self) -> int:
+        """Max Scatters on the board: trigger_max_scatters outside Bonus when set (designer 2026-11-26: 6 =
+        Legendary on base / ante / buy boards), else max_scatters_on_board (5; Bonus refills keep it)."""
+        cap = self.config.trigger_max_scatters
+        return cap if cap and not getattr(self, "in_bonus", False) else self.config.max_scatters_on_board
+
     def scatter_allowed(self, c: int, r: int) -> bool:
-        """Max 1 Scatter per column and max 5 on the board (ignoring cell (c, r) itself)."""
+        """Max 1 Scatter per column and max scatter_cap() on the board (ignoring cell (c, r) itself)."""
         if getattr(self, "no_scatter_spin", False):
             return False
         col_has = any(self.is_scatter(self.board[c][rr]) for rr in range(5) if rr != r)
         total = sum(1 for cc in range(6) for rr in range(5)
                     if (cc, rr) != (c, r) and self.is_scatter(self.board[cc][rr]))
-        return not col_has and total < self.config.max_scatters_on_board
+        return not col_has and total < self.scatter_cap()
 
     def weapon_allowed(self, name: str, c: int) -> bool:
         """Section 7: no new weapons once every boss of the stage is dead (or
@@ -141,7 +147,7 @@ class GameCalculations(Executables):
                 for r in range(5):
                     if self.is_scatter(self.board[c][r]):
                         self.board[c][r] = self.draw_symbol_for(c, r)
-        if self.scatter_count() > self.config.max_scatters_on_board:
+        if self.scatter_count() > self.scatter_cap():
             c = n_cols - 1
             for r in range(5):
                 if self.is_scatter(self.board[c][r]):
@@ -158,7 +164,38 @@ class GameCalculations(Executables):
     def evaluate_lines(self) -> list:
         """Paytable-only wins (no multipliers) on the current board. None
         cells never occur here: the board is always fully refilled first."""
+        if getattr(self, "in_bonus", False) and self.bonus_tier in self.config.ways_tiers:
+            return self.evaluate_ways()
         return Lines.get_lines(self.board, self.config)["wins"]
+
+    def evaluate_ways(self) -> list:
+        """Ways pay (designer 2026-11-30, ways_tiers): per symbol, reels 1, 2, 3... in a row holding it or a Wild,
+        >= 3 reels with at least one real symbol; pay = common paytable x number of ways. All-Wild ways pay the Wild
+        entry (6 Wilds). Same win format as Lines (lineIndex = -1 - symbol index)."""
+        n_cols = len(self.board)
+        wild = [[(c, r) for r in range(len(self.board[c])) if self.is_wild(self.board[c][r])] for c in range(n_cols)]
+        wins = []
+        for i, name in enumerate(self.config.basic_symbols + ["W"]):
+            cols = []
+            for c in range(n_cols):
+                own = [] if name == "W" else [(c, r) for r in range(len(self.board[c]))
+                                              if self.board[c][r] is not None and self.board[c][r].name == name]
+                if not own and not wild[c]:
+                    break
+                cols.append((own, wild[c]))
+            k = len(cols)
+            if name != "W" and not any(own for own, _ in cols):
+                continue  # Wilds only: paid as the Wild entry
+            pay = self.config.paytable.get((k, name), 0)
+            if pay <= 0:
+                continue
+            ways = 1
+            for own, w in cols:
+                ways *= len(own) + len(w)
+            cells = [{"reel": c, "row": r} for own, w in cols for c, r in sorted(own + w)]
+            wins.append({"symbol": name, "kind": k, "win": round(pay * ways, 4), "positions": cells,
+                         "meta": {"lineIndex": -1 - i, "ways": ways}})
+        return wins
 
     def global_factor(self) -> float:
         """Global multiplier counter starts at 0x but pays as 1x. Tumble mode (designer 2026-10-30): the old Global
