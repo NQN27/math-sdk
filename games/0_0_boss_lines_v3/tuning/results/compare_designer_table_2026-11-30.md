@@ -48,9 +48,9 @@ Gap to 96.7% per buy -> Max Win fence (designer: "Max Win for spins that would b
 | Super | 250 | 242.70 | -2.9% | 0 / 10k |
 | Epic | 2050 | 2060.59 | +0.5% | 0.32% (target 0.5%) |
 | Legendary | 3850 | 3841.02 | -0.2% | 1.75% (target 2%) |
-| Treasure hunt | 564 | 582.72 | +3.3% (stage-0 HP change: was 562.7) | 0.21% |
+| Treasure hunt | 564 | 563.10 (own reel TH = pre-BS15 BR0; was 582.72 on the BS15 reel) | -0.2% | 0.17% |
 | Heroic (35% zero) | 403 | 408.5 (raw 430.5) | +1.4% | 0.26% |
-| Feature 50/50 | 483.5 (96.70%) | 495.6 (99.12%) | +2.5% | |
+| Feature 50/50 | 483.5 (96.70%) | 485.8 (97.16%) | +0.5% | |
 | 3+ Scatter 100x | 96.34 | 95.56 | | |
 | 4+ Scatter 300x | 289.6 | 282.6 (94.21%) | -2.4% | |
 | Random Bonus 400x | 386.5 | 383.9 (95.98%) | -0.7% | |

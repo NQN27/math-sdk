@@ -458,6 +458,8 @@ class GameConfig(Config):
         # free spin drops that many Wilds once on random basic cells (dropped Wilds are not collected again). Line pay +
         # chest bags pay x (Wilds collected before this spin + 1); Treasure is not multiplied. Replaces the Global.
         self.wild_collect_tiers = ()
+        # Reel of the Treasure hunt feature board (BR0 = the base reel).
+        self.treasure_hunt_reel = "BR0"
         # Wild Collect: the collected Wilds drop on the next spin (False = designer 2026-11-30: no drop, the landed Wilds
         # only raise the multi).
         self.wild_collect_drop = True
@@ -865,7 +867,7 @@ class GameConfig(Config):
         reel_files = ["BR0", "ANTE", "HERO", "BON_S1", "BON_S2", "BON_S3", "BON_S4", "BON_S5", "BON_E",
                       "SUP_S2", "SUP_S3", "SUP_S4", "SUP_S5", "SUP_E", "EPI_S3", "EPI_S4", "EPI_S5", "EPI_E",
                       "SUPX_S1", "SUPX_S2", "SUPX_S3", "SUPX_S4", "SUPX_S5", "SUPX_E", "EPX_S1", "EPX_S2", "EPX_S3", "EPX_S4", "EPX_S5", "EPX_E",
-                      "LEG_1", "LEG_2", "LEG_3", "LEG_4", "LEG_5", "LEG_6"]
+                      "LEG_1", "LEG_2", "LEG_3", "LEG_4", "LEG_5", "LEG_6", "TH"]
         self.reels = {name: self.read_reels_csv(os.path.join(self.reels_path, f"{name}.csv")) for name in reel_files}
         self.bonus_stage_reel = {1: "BON_S1", 2: "BON_S2", 3: "BON_S3", 4: "BON_S4", 5: "BON_S5", ENDLESS: "BON_E"}
         # Super / Epic use their own stage reels (tuning only, 2026-10-08); Bonus uses bonus_stage_reel.
@@ -1069,6 +1071,7 @@ class GameConfig(Config):
         self.tier_weights["heroic"] = {**self.tier_weights["heroic"],
                                        "wild_multi_weights": {2: 93, 3: 5.8, 4: 0.85, 5: 0.28, 10: 0.07}}
         self.stage_hp_weights = {**self.stage_hp_weights, 0: {10: 1, 15: 2, 20: 7}}
+        self.treasure_hunt_reel = "TH"  # user 2026-11-30: Treasure hunt keeps the pre-BS15 base reel (reels/TH.csv)
         self.tier_stage_min_coin = {**self.tier_stage_min_coin,
                                     "legendary": {s: max(5, v) for s, v in self.stage_min_coin.items()}}
         self.tier_weights["legendary"] = {**self.tier_weights.get("legendary", {}),

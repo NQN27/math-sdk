@@ -287,7 +287,7 @@ class GameState(GameStateOverride):
             emit(self, "featureSpin", feature="treasureHunt")
             self.spawn_stage(None)
             self.begin_spin()
-            self.draw_board("BR0")
+            self.draw_board(self.config.treasure_hunt_reel)
             reveal(self)
             self.run_treasure(self.all_cells(), self.current_min_coin())
             self.emit_spin_end()
