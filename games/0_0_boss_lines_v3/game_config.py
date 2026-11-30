@@ -1052,6 +1052,7 @@ class GameConfig(Config):
         self.feature_bonus_entry = {"bonus": (0.022, 260.0), "super": (0.01, 720.0)}  # avg pay: re-measure
         # Legendary (designer 2026-11-29): Wild Collect, starts at stage 1, chests >= blue, Treasure coins >= silver (5x)
         self.wild_collect_tiers = ("legendary",)
+        self.bonus_min_wilds_any_multi = ("legendary",)  # big-spin Wilds are plain x1 Wilds too (no Wild multi)
         self.tier_min_chest = {"legendary": "bac"}  # blue chest or better
         self.wild_collect_drop = False  # 2026-11-30: no drop, each landed Wild only adds 1 to the multi
         self.ways_tiers = ("legendary",)  # 2026-11-30: Legendary pays ways (common paytable)

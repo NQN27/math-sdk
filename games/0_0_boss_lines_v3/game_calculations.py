@@ -231,7 +231,8 @@ class GameCalculations(Executables):
             total += amount
             out.append({"line": w["meta"]["lineIndex"], "symbol": w["symbol"], "kind": w["kind"],
                         "base": w["win"], "enhance": ef, "wildMult": wf, "globalMult": g, "lineMult": lm, "win": amount,
-                        "positions": [pos(self, p["reel"], p["row"]) for p in w["positions"]]})
+                        "positions": [pos(self, p["reel"], p["row"]) for p in w["positions"]],
+                        **({"ways": w["meta"]["ways"]} if "ways" in w["meta"] else {})})
         if self.config.tumble_multi:  # paid at spin end x the tumble multi (settle_tumble)
             self.tumble_base += total
             emit(self, "lineWins", wins=out, total=round(total, 4), pending=True)
