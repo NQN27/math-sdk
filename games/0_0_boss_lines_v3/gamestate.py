@@ -338,6 +338,9 @@ class GameState(GameStateOverride):
         ok = [r for r in results if r[1] >= need] or ([r for r in results if r[1] >= short] if last else [])
         j = min(ok, key=lambda r: r[1])[0] if ok else max(results, key=lambda r: r[1])[0]
         self.__dict__.update(snap)
+        if self.config.floor_spin_debug_event:  # replay viewer only: mark the chosen spin (no RNG used)
+            emit(self, "floorSpin", target=round(short if last else target, 2), last=last, plays=len(results),
+                 chosenWin=round(results[j][1], 2), reached=sum(r[1] >= (short if last else target) for r in results))
         random.seed(seed0 + j)
         self.play_one_spin(reel, **args)
 

@@ -461,6 +461,8 @@ class GameConfig(Config):
         # Floor reached through chosen late spins instead of a top-up (play_floor_spin), {tier: {floor, late_spins,
         # targets, candidates, chance}}.
         self.bonus_floor_spins = {}
+        # Emit a "floorSpin" event before each chosen spin (replay viewer / audit only; off in published books).
+        self.floor_spin_debug_event = False
         # Reel of the Treasure hunt feature board (BR0 = the base reel).
         self.treasure_hunt_reel = "BR0"
         # Wild Collect: the collected Wilds drop on the next spin (False = designer 2026-11-30: no drop, the landed Wilds
