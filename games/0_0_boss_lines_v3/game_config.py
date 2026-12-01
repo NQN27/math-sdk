@@ -458,6 +458,9 @@ class GameConfig(Config):
         # free spin drops that many Wilds once on random basic cells (dropped Wilds are not collected again). Line pay +
         # chest bags pay x (Wilds collected before this spin + 1); Treasure is not multiplied. Replaces the Global.
         self.wild_collect_tiers = ()
+        # Floor reached through chosen late spins instead of a top-up (play_floor_spin), {tier: {floor, late_spins,
+        # targets, candidates, chance}}.
+        self.bonus_floor_spins = {}
         # Reel of the Treasure hunt feature board (BR0 = the base reel).
         self.treasure_hunt_reel = "BR0"
         # Wild Collect: the collected Wilds drop on the next spin (False = designer 2026-11-30: no drop, the landed Wilds
@@ -937,8 +940,12 @@ class GameConfig(Config):
             d = gap / (mean[5] - mean[low]) * tot
             mix[5] += d
             mix[low] -= d
-        for name, cost, triggers in (("buy3", 100.0, self.tier_mix["buy3"]), ("buy4", 300.0, self.tier_mix["buy4"]),
-                                      ("random_bonus", 400.0, self.tier_mix["random_bonus"])):
+        # Scatter mix of the buy-mode BOOKS (enough Epic / Legendary books for the tier fences; the optimizer then
+        # sets each tier's share to tier_mix exactly). Not a game rule; {} = books follow tier_mix.
+        book_mix = getattr(self, "buy_book_scatter_mix", {})
+        for name, cost, triggers in (("buy3", 100.0, book_mix.get("buy3") or self.tier_mix["buy3"]),
+                                      ("buy4", 300.0, book_mix.get("buy4") or self.tier_mix["buy4"]),
+                                      ("random_bonus", 400.0, book_mix.get("random_bonus") or self.tier_mix["random_bonus"])):
             self.bet_modes.append(BetMode(
                 name=name, cost=cost, rtp=self.rtp, max_win=maxwin,
                 auto_close_disabled=False, is_feature=False, is_buybonus=True,
@@ -946,9 +953,13 @@ class GameConfig(Config):
                     Distribution(criteria="wincap", quota=0.001, win_criteria=maxwin,
                                  conditions=cond("BR0", force_wincap=True, force_freegame=True,
                                                  scatter_triggers=triggers)),
-                    Distribution(criteria="freegame", quota=0.999,
+                    Distribution(criteria="freegame", quota=0.998 if self.buy_gap_to_maxwin else 0.999,
                                  conditions=cond("BR0", force_freegame=True, scatter_triggers=triggers)),
-                ],
+                ] + ([  # designer 2026-11-26: the mode's gap to 96.7% is paid as extra Max Win books of their own
+                    Distribution(criteria="gapwin", quota=0.001, win_criteria=maxwin,
+                                 conditions=cond("BR0", force_wincap=True, force_freegame=True,
+                                                 scatter_triggers=triggers, gap_maxwin=True)),
+                ] if self.buy_gap_to_maxwin else []),
             ))
 
     def accepted_tuning_2026_11_11(self) -> None:
@@ -1042,6 +1053,8 @@ class GameConfig(Config):
         self.tier_mix = {"buy3": {3: 98.0, 4: 1.9, 5: 0.08, 6: 0.02}, "buy4": {4: 98.0, 5: 1.8, 6: 0.2},
                          "random_bonus": {3: 50.0, 4: 40.0, 5: 8.0, 6: 2.0}}
         self.buy_gap_to_maxwin = True
+        self.buy_book_scatter_mix = {"buy3": {3: 70, 4: 15, 5: 8, 6: 7}, "buy4": {4: 75, 5: 15, 6: 10},
+                                     "random_bonus": {3: 40, 4: 35, 5: 15, 6: 10}}  # optimizer books only
         self.base_book_scatter_mix = {3: 55, 4: 25, 5: 12, 6: 8}  # optimizer books only (enough Legendary books)
         # Legendary Max Win rate: no target yet (0 = its Max Win books stay inside its tier fence)
         self.tier_maxwin_rate = {**self.tier_maxwin_rate, "epic": 0.005, "legendary": 0.02}  # designer 2026-11-29/30: Epic 0.5%, Legendary 2%
@@ -1049,7 +1062,10 @@ class GameConfig(Config):
         # Feature 50/50; Treasure hunt Bonus entries 2.2 / 1 / 0.2 / 0.1 % of Treasure hunt spins (inside its 564x).
         self.feature_heroic_chance = 0.5
         self.feature_mean_targets = {"heroic": 403.0, "treasure_hunt": 564.0}
-        self.feature_bonus_entry = {"bonus": (0.022, 260.0), "super": (0.01, 720.0)}  # avg pay: re-measure
+        # Treasure hunt spins entering a Bonus (share of Treasure hunt spins, avg pay of the whole spin = its Treasure
+        # hunt part + the tier mean): 2.2 / 1 / 0.2 / 0.1 % (designer table); avg pay of Epic / Legendary measured ~+450
+        self.feature_bonus_entry = {"bonus": (0.022, 260.0), "super": (0.01, 720.0), "epic": (0.002, 2500.0),
+                                    "legendary": (0.001, 4300.0)}
         # Legendary (designer 2026-11-29): Wild Collect, starts at stage 1, chests >= blue, Treasure coins >= silver (5x)
         self.wild_collect_tiers = ("legendary",)
         self.bonus_min_wilds_any_multi = ("legendary",)  # big-spin Wilds are plain x1 Wilds too (no Wild multi)
@@ -1057,13 +1073,21 @@ class GameConfig(Config):
         self.wild_collect_drop = False  # 2026-11-30: no drop, each landed Wild only adds 1 to the multi
         self.ways_tiers = ("legendary",)  # 2026-11-30: Legendary pays ways (common paytable)
         # WY66 (accepted 2026-11-30, tuning/overrides/WY66.json): LEG_* reels (gen_reels), no cascade after the 2nd
-        # connecting pass, Epic-style big spins + rescue Scatter toward the 1800 floor
+        # connecting pass
         self.tier_stage_reel = {**self.tier_stage_reel, "legendary": {s: f"LEG_{s}" for s in range(1, 7)}}
-        self.bonus_big_spins = {**self.bonus_big_spins, "legendary": {
-            "pace": 1800, "chance": 0.8, "burst_weights": {1: 60, 2: 40}, "max_bursts": 2,
-            "type_weights": {"wilds": 0, "weapons": 70, "line": 30}, "min_multi_wilds": 2, "min_weapons": 3, "from_spin": 3}}
-        self.bonus_rescue_scatter = {**self.bonus_rescue_scatter, "legendary": {"spins_left": 2, "below": 1800.0, "max": 3}}
-        self.bonus_min_total_win = {**self.bonus_min_total_win, "legendary": [1800.0, 2000.0]}  # 2026-11-30: Legendary >= 1800x, topped up to 1800-2000
+        # 2026-11-30: Legendary >= 1800x through chosen late spins of ~200-800x (no top-up at the end)
+        # FL8 (2026-12-01): last 6 spins under the floor, 30 plays per spin (150 on the last one, which aims past the
+        # floor by 0-600x); Legendary big spins / rescue Scatter dropped (the chosen spins reach the floor)
+        self.bonus_floor_spins = {"legendary": {"floor": 1800.0, "late_spins": 6, "targets": [200, 400, 600, 800],
+                                                "candidates": 30, "last_candidates": 150, "chance": 1.0,
+                                                "overshoot": [0, 600]},
+                                  # user 2026-11-30: Epic's 600x floor the same way (no top-up at the end)
+                                  "epic": {"floor": 600.0, "late_spins": 4, "targets": [100, 200, 300, 400],
+                                           "candidates": 30, "last_candidates": 150, "chance": 1.0,
+                                           "overshoot": [0, 200]}}
+        self.bonus_min_total_win = {k: v for k, v in self.bonus_min_total_win.items() if k not in ("epic", "legendary")}
+        self.bonus_rescue_scatter = {**self.bonus_rescue_scatter,  # EF5 (2026-12-01): Epic rescue Scatter at most once
+                                     "epic": {**self.bonus_rescue_scatter["epic"], "max": 1}}
         self.bonus_tiers = {**self.bonus_tiers, "legendary": {"spins": 10, "start_stage": 1}}
         # Accepted 2026-11-30 (designer table): Epic EP37 = Treasure coins >= 20x x1.75 in every Epic stage
         # (tuning/overrides/EP37.json), Heroic HR33 = flatter Heroic Wild multis (HR33.json), base BS15 / ante BS16

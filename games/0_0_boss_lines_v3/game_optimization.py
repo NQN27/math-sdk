@@ -39,8 +39,10 @@ def _mw_book_tiers(mode):
     f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "library", "forces", f"force_record_{mode}.json")
     if not os.path.exists(f):
         return None
-    return {r["search"][0]["value"] for r in json.load(open(f))
-            if len(r["search"]) == 1 and r["search"][0]["name"] == "maxwin_tier" and r["bookIds"]}
+    recs = json.load(open(f))
+    gap = {i for r in recs if r["search"] == [{"name": "maxwin_gap", "value": 1}] for i in r["bookIds"]}
+    return {r["search"][0]["value"] for r in recs  # the gap Max Win books belong to the gap fence
+            if len(r["search"]) == 1 and r["search"][0]["name"] == "maxwin_tier" and set(r["bookIds"]) - gap}
 
 
 def _params(test_spins):
@@ -94,7 +96,7 @@ def _conditions(plan, cost, cap=None, rename_last_tier="freegame"):
             r, h = _exact_mw(rtp, cost, cap)
             out[key] = ConstructConditions(rtp=r, hr=h, search_conditions=search).return_dict()
         else:
-            out[key] = ConstructConditions(rtp=round(rtp, 7), hr=round(hr, 4), search_conditions=search).return_dict()
+            out[key] = ConstructConditions(rtp=round(rtp, 13), hr=round(hr, 10), search_conditions=search).return_dict()
     return out
 
 
@@ -123,7 +125,7 @@ def _wincap_fence(rtp, cap):
 def _close(conds, last_key):
     """Put the rounding residual on one fence so the fences add up to TARGET exactly."""
     total = sum(c["rtp"] for c in conds.values())
-    conds[last_key]["rtp"] = round(conds[last_key]["rtp"] + TARGET - total, 7)
+    conds[last_key]["rtp"] = round(conds[last_key]["rtp"] + TARGET - total, 13)
     return conds
 
 
@@ -151,14 +153,26 @@ class OptimizationSetup:
             mix = cfg.tier_mix[mode]
             tot = sum(mix.values())
             prob = {cfg.scatter_to_tier[n]: w / tot for n, w in mix.items()}
-            # TODO buy_gap_to_maxwin (designer 2026-11-26): the gap should pay as extra Max Win books; until the
-            # optimizer fence for it is built, it is still spread over every book (extra_per_book).
-            gap = TARGET * cost[mode] - sum(p * cfg.tier_mean_targets[t] for t, p in prob.items())
+            base = sum(p * cfg.tier_mean_targets[t] for t, p in prob.items())
+            gap = TARGET * cost[mode] - base
+            q = 0.0
+            if cfg.buy_gap_to_maxwin:
+                # the gap Max Win books take the place of a share q of the rounds (every tier keeps its relative
+                # share and its mean): (1 - q) * base + q * cap = 96.7% x cost exactly
+                q = gap / (cap - base)
+                prob = {t: p * (1 - q) for t, p in prob.items()}
             have = _mw_book_tiers(mode)
             mw_tiers = None if have is None else {t for t, p in prob.items()
                                                   if p * cfg.tier_maxwin_rate[t] >= MIN_MW_PROB and t in have}
-            plan, _ = tier_fences(cfg, prob, cost[mode], extra_per_book=gap, mw_tiers=mw_tiers)
+            # buy_gap_to_maxwin (designer 2026-11-26): the gap pays as extra Max Win books in a fence of their own,
+            # first, so every tier keeps its exact mean; otherwise the gap is spread over every book
+            plan, _ = tier_fences(cfg, prob, cost[mode], extra_per_book=0.0 if cfg.buy_gap_to_maxwin else gap,
+                                  mw_tiers=mw_tiers)
             conds = _conditions(plan, cost[mode], cap)
+            if cfg.buy_gap_to_maxwin:
+                r, h = _exact_mw(q * cap / cost[mode], cost[mode], cap)
+                conds = {"gapwin": ConstructConditions(rtp=r, hr=h, search_conditions={"maxwin_gap": 1}).return_dict(),
+                         **conds}
             opt[mode] = {
                 "conditions": _close(conds, "freegame"),
                 "scaling": ConstructScaling([]).return_dict(),
@@ -200,13 +214,13 @@ class OptimizationSetup:
             conds["wincap" if i == 0 else f"wincap_{f}"] = ConstructConditions(
                 rtp=r, hr=h, search_conditions={"maxwin_feature": f}).return_dict()
         z = cfg.feature_zero_share["heroic"]
-        conds["0"] = ConstructConditions(rtp=0, av_win=0, hr=round(1 / (share["heroic"] * z), 4),
+        conds["0"] = ConstructConditions(rtp=0, av_win=0, hr=round(1 / (share["heroic"] * z), 10),
                                          search_conditions=0).return_dict()
         # Treasure hunt spins that enter a Bonus: own fences (before the Treasure hunt fence) fix their share
         entry = cfg.feature_bonus_entry
         for t, (s, avg) in entry.items():
             p = share["treasure_hunt"] * s
-            conds[f"th_{t}"] = ConstructConditions(rtp=round(p * avg / cost["feature"], 7), hr=round(1 / p, 4),
+            conds[f"th_{t}"] = ConstructConditions(rtp=round(p * avg / cost["feature"], 13), hr=round(1 / p, 10),
                                                    search_conditions={"bonus_tier": t}).return_dict()
         for f, key in (("heroic", "heroic"), ("treasure_hunt", "basegame")):
             p, mw, m = share[f], cfg.feature_maxwin_rates[f], cfg.feature_mean_targets[f]
@@ -216,7 +230,7 @@ class OptimizationSetup:
                 nonzero -= sum(s for s, _ in entry.values())
                 m -= sum(s * avg for s, avg in entry.values())
             rtp = p * (m - mw * cap) / cost["feature"]
-            conds[key] = ConstructConditions(rtp=round(rtp, 7), hr=round(1 / (p * nonzero), 4),
+            conds[key] = ConstructConditions(rtp=round(rtp, 13), hr=round(1 / (p * nonzero), 10),
                                              search_conditions={"feature": f}).return_dict()
         opt["feature"] = {
             "conditions": _close(conds, "basegame"),

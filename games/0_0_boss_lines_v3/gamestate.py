@@ -9,6 +9,7 @@ Bet modes (Proposal section 4):
   buy3 / buy4 : forced >=3 / >=4 Scatter opening board.
 """
 
+import copy
 import random
 
 from game_override import GameStateOverride
@@ -33,6 +34,8 @@ class GameState(GameStateOverride):
             else:
                 self.run_base_spin(cond)
             self.evaluate_finalwin()
+            if cond.get("gap_maxwin"):  # buy-mode gap Max Win book (own optimizer fence, outside the tier fences)
+                self.record({"maxwin_gap": 1})
             self.check_repeat()
         self.imprint_wins()
 
@@ -302,6 +305,42 @@ class GameState(GameStateOverride):
         if self.wincap_triggered:
             self.record({"maxwin_feature": feature})
 
+    _SNAP_SKIP = {"config", "output_files", "symbol_storage", "library", "recorded_events", "_payout_ints",
+                  "special_symbol_functions"}
+
+    def play_floor_spin(self, reel, args, boost) -> None:
+        """bonus_floor_spins (designer 2026-11-30, Legendary): no top-up at Bonus end. In the last free spins of a
+        Bonus still under its floor, the spin is one of `candidates` real plays of this spin (same state, other draws):
+        the smallest one that reaches a target of ~200 / 400 / 600 / 800x (the shortfall spread over the spins left;
+        the biggest one if none does), and on the last spin the smallest one that clears the floor. Every spin shown is a real game spin."""
+        won = self.win_manager.freegame_wins
+        short, left = boost["floor"] - won, self.free_spins_left + 1
+        last = self.free_spins_left == 0
+        if not last and random.random() >= boost.get("chance", 1.0):
+            self.play_one_spin(reel, **args)
+            return
+        targets = boost["targets"]
+        want = short / left
+        near = [t for t in targets if 0.5 * want <= t <= 1.5 * want] or [min(targets, key=lambda t: abs(t - want))]
+        target = random.choice(near)
+        snap = {k: copy.deepcopy(v) for k, v in self.__dict__.items() if k not in self._SNAP_SKIP}
+        seed0 = random.getrandbits(48)
+        results = []
+        for j in range(boost.get("last_candidates", boost["candidates"]) if last else boost["candidates"]):
+            self.__dict__.update(copy.deepcopy(snap))
+            random.seed(seed0 + j)
+            self.play_one_spin(reel, **args)
+            results.append((j, self.win_manager.spin_win))  # freegame_wins only updates after the spin
+        # the smallest play that reaches the target, else the biggest one; the last spin aims past the floor by a
+        # random overshoot (boost["overshoot"] = [lo, hi]) so totals do not bunch just above it
+        lo, hi = boost.get("overshoot", (0, 0))
+        need = short + random.uniform(lo, hi) if last else target
+        ok = [r for r in results if r[1] >= need] or ([r for r in results if r[1] >= short] if last else [])
+        j = min(ok, key=lambda r: r[1])[0] if ok else max(results, key=lambda r: r[1])[0]
+        self.__dict__.update(snap)
+        random.seed(seed0 + j)
+        self.play_one_spin(reel, **args)
+
     def bonus_min_win_topup(self, tier: str) -> None:
         """Designer 2026-10-08: a tier's Bonus pays at least bonus_min_total_win[tier]
         (Epic 600x). The shortfall is paid at Bonus end as its own event. A [lo, hi] floor (designer 2026-11-30,
@@ -410,8 +449,14 @@ class GameState(GameStateOverride):
                 emit(self, "rescueScatter", spin=spin_no, won=round(self.win_manager.freegame_wins, 2))
             hp_before = sum(b["hp"] for b in self.bosses)
             drop, self.wc_pending = (self.wc_pending if cfg.wild_collect_drop else 0), 0
-            self.play_one_spin(reel, force_scatters=force_sc, min_weapons=n_weapons, sure_line=sure_line,
-                               min_multi_wilds=min_mw, drop_wilds=drop)
+            args = dict(force_scatters=force_sc, min_weapons=n_weapons, sure_line=sure_line, min_multi_wilds=min_mw,
+                        drop_wilds=drop)
+            boost = cfg.bonus_floor_spins.get(tier)
+            if (boost and self.free_spins_left < boost["late_spins"] and not self.wincap_triggered
+                    and self.win_manager.freegame_wins < boost["floor"]):
+                self.play_floor_spin(reel, args, boost)
+            else:
+                self.play_one_spin(reel, **args)
             dead = self.win_manager.spin_win <= 0 and sum(b["hp"] for b in self.bosses) == hp_before and not self.stage_cleared
             dead_streak = dead_streak + 1 if dead else 0
             self.win_manager.update_gametype_wins(self.gametype)
