@@ -77,6 +77,18 @@ def fix(mode):
             new[bid] = w * b
     tot = sum(new.values())
     ints = {bid: max(1, round(v / tot * TOTAL)) for bid, v in new.items()}
+    # designer 2026-12-02: the RTP may sit below the target, never above. Integer rounding can leave it ~1e-12 over:
+    # move just enough weight from the highest-paying book to the lowest-paying one (total weight unchanged)
+    target = sum(Fraction(f["rtp"]) for f in fences)
+    pay = {bid: p for bid, _, p in rows}
+    W = sum(ints.values())
+    excess = sum(ints[b] * pay[b] for b in ints) - target * W * 100 * cost
+    if excess > 0:
+        hi = max(ints, key=lambda b: (pay[b], ints[b]))
+        lo = min(ints, key=lambda b: (pay[b], -ints[b]))
+        step = -(-excess // (pay[hi] - pay[lo]))  # ceil
+        ints[hi] -= int(step)
+        ints[lo] += int(step)
     with open(pub, "w", newline="") as fh:
         for bid, _, p in rows:
             fh.write(f"{bid},{ints[bid]},{p}\n")
