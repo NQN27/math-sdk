@@ -882,6 +882,7 @@ class GameConfig(Config):
                       "SUP_S2", "SUP_S3", "SUP_S4", "SUP_S5", "SUP_E", "EPI_S3", "EPI_S4", "EPI_S5", "EPI_E",
                       "SUPX_S1", "SUPX_S2", "SUPX_S3", "SUPX_S4", "SUPX_S5", "SUPX_E", "EPX_S1", "EPX_S2", "EPX_S3", "EPX_S4", "EPX_S5", "EPX_E",
                       "LEG_1", "LEG_2", "LEG_3", "LEG_4", "LEG_5", "LEG_6", "TH"]
+        reel_files += [f"{p}_{k}" for p in ("LEGH", "LEGL", "LEGC") for k in range(1, 7)]  # Legendary CN39
         self.reels = {name: self.read_reels_csv(os.path.join(self.reels_path, f"{name}.csv")) for name in reel_files}
         self.bonus_stage_reel = {1: "BON_S1", 2: "BON_S2", 3: "BON_S3", 4: "BON_S4", 5: "BON_S5", ENDLESS: "BON_E"}
         # Super / Epic use their own stage reels (tuning only, 2026-10-08); Bonus uses bonus_stage_reel.
@@ -898,6 +899,7 @@ class GameConfig(Config):
             self.accepted_tuning_2026_11_11()
             self.accepted_tuning_2026_11_19()
             self.designer_targets_2026_11_26()
+            self.accepted_tuning_2026_12_05()
 
         # ---- Bet modes ----------------------------------------------------------------
         def cond(base_reel, **extra):
@@ -1113,3 +1115,16 @@ class GameConfig(Config):
         self.tier_weights["legendary"] = {**self.tier_weights.get("legendary", {}),
                                           "wild_multi_weights": {1: 1}, "chest_gift_multi_chance": {},
                                           "chain_block": {s: [1, 1.0] for s in range(1, 7)}}
+
+    def accepted_tuning_2026_12_05(self) -> None:
+        """Legendary CN39 (user 'chot' 2026-12-05; tuning/overrides/CN39.json): natural LEGH / LEGL / LEGC
+        reels (gen_reels), Wild phases with catch-up reels, chosen late spins from 500x/spin behind, Treasure coins
+        >= silver 8x (gold / diamond scaled x0.22, no 6x), clover / golden Treasure, low-impact powers (Upgrade H5 /
+        Transform / Replace, best of 8 tries), connected-only Wild Collect. Measured 1000 sessions: mean 3931x,
+        Max Win 2.10%, none below 1800x, 9% sessions with chosen spins, 3.4 powers/session."""
+        self.bonus_floor_spins = {**self.bonus_floor_spins, 'legendary': {'floor': 1800.0, 'late_spins': 8, 'targets': [100, 150, 200, 300, 400, 600, 800], 'candidates': 12, 'last_candidates': 40, 'chance': 1.0, 'overshoot': [0, 600], 'steer_above': 500}}
+        self.wild_phases = {'legendary': {'early_spins': 4, 'high_mark': 1800.0, 'high': 'LEGH', 'low': 'LEGL', 'rule': 'or', 'catchup': {'floor': 1800.0, 'per_spin': 100, 'reel': 'LEGC'}}}
+        self.tier_stage_min_coin = {**self.tier_stage_min_coin, 'legendary': {0: 8.0, 1: 8.0, 2: 8.0, 3: 8.0, 4: 8.0, 5: 8.0, 6: 8.0}}
+        self.tier_weights['legendary'] = {'wild_multi_weights': {1: 1}, 'chest_gift_multi_chance': {}, 'chain_block': {1: [1, 1.0], 2: [1, 1.0], 3: [1, 1.0], 4: [1, 1.0], 5: [1, 1.0], 6: [1, 1.0]}, 'coin_value_weights': {8.0: 40, 10.0: 14, 12.0: 8, 15.0: 6, 20.0: 3.08, 25.0: 1.98, 30.0: 1.32, 40.0: 0.88, 50.0: 0.66, 100.0: 0.264, 150.0: 0.08800000000000001, 200.0: 0.044000000000000004, 250.0: 0.022000000000000002, 500.0: 0.0066, 1000.0: 0.0022, 25000.0: 0.014814153145710265}, 'chest_gift_power_chance': {'dong': 0.18, 'bac': 0.3, 'vang': 0.45, 'kimcuong': 0.6, 'do': 0.45}, 'wild_flash_chance': 0.0, 'wild_power_drop_chance': 0.0, 'treasure_kind_weights': {'coin': 92, 'magnet': 0.8, 'clover': 3.5, 'golden': 0.3, 'star': 0, 'global': 0, 'scatter': 1}, 'clover_factor_weights': {2: 65, 3: 22, 4: 9, 5: 4}, 'golden_factor_weights': {2: 80, 3: 17, 4: 3}, 'power_pick_weights': {'shuffle': 0, 'upgrade': 45, 'transform': 10, 'replace': 45, 'destroy': 0}, 'power_low_impact_tries': 8, 'upgrade_target_weights': {'H5': 1, 'W': 0}}
+        self.wild_collect_connected = True
+        self.full_lit_tiers = ['epic', 'legendary']

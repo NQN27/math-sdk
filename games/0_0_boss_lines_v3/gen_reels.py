@@ -74,6 +74,13 @@ for _k, _src, _wild in ((1, "BON_S1", 2.0), (2, "BON_S2", 2.3), (3, "BON_S3", 2.
                         (5, "BON_S5", 2.0), (6, "BON_E", 2.0)):
     REEL_SPECS[f"LEG_{_k}"] = {**REEL_SPECS[_src], "wild": _wild, "removed": 0, "weapon": 6.0,
                                "col_shape": {str(c): (_LEG_LOW if c % 2 == 0 else _LEG_HIGH) for c in range(6)}}
+# Legendary CN39 (accepted 2026-12-05): natural reels (no column stripes) built from LEG_*; LEGH = high-Wild reels
+# (early spins), LEGL = low-Wild reels (Bonus already high), LEGC = catch-up reels for a Bonus behind its floor
+# (game_config.wild_phases).
+_LEG_SHAPE = {"L1": 40, "L2": 40, "L3": 40, "L4": 40, "H1": 24, "H2": 23, "H3": 21, "H4": 19, "H5": 16}
+for _p, _wild in (("LEGH", 1.3), ("LEGL", 0.25), ("LEGC", 4.0)):
+    for _k in range(1, 7):
+        REEL_SPECS[f"{_p}_{_k}"] = {**REEL_SPECS[f"LEG_{_k}"], "wild": _wild, "col_shape": {}, "shape": _LEG_SHAPE}
 
 
 def seed_for(name, col):
