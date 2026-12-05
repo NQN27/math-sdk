@@ -461,6 +461,9 @@ class GameConfig(Config):
         # Floor reached through chosen late spins instead of a top-up (play_floor_spin), {tier: {floor, late_spins,
         # targets, candidates, chance}}.
         self.bonus_floor_spins = {}
+        # Wild phases per Bonus tier (designer 2026-12-01): {tier: {early_spins, high_mark, high: reel prefix, low: reel
+        # prefix}}; stage reel = f"{prefix}_{stage}" (gamestate.stage_reel). {} = off.
+        self.wild_phases = {}
         # Emit a "floorSpin" event before each chosen spin (replay viewer / audit only; off in published books).
         self.floor_spin_debug_event = False
         # Reel of the Treasure hunt feature board (BR0 = the base reel).
@@ -468,6 +471,12 @@ class GameConfig(Config):
         # Wild Collect: the collected Wilds drop on the next spin (False = designer 2026-11-30: no drop, the landed Wilds
         # only raise the multi).
         self.wild_collect_drop = True
+        # Wild Collect: only landed Wilds that connect add +1, counted for the same spin's pay (designer 2026-12-02).
+        # False = every landed Wild adds +1 from the next spin.
+        self.wild_collect_connected = False
+        # power_low_impact_tries > 1 (designer 2026-12-03): a power keeps the least-paying of that many tries (more
+        # animation, few new connects). Per tier via tier_weights. 0 = off.
+        self.power_low_impact_tries = 0
         # Bonus tiers paid by ways instead of paylines (designer 2026-11-30: Legendary; common paytable).
         self.ways_tiers = ()
         # Lowest chest per Bonus tier (chest_rule "v4"; lower chests in the stage set go up to it), {tier: chest}.

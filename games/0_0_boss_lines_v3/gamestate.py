@@ -127,7 +127,8 @@ class GameState(GameStateOverride):
         """Opening board -> steps (1)-(9) -> Treasure. (Hold and Spin removed by the designer 2026-10-07.)"""
         self.begin_spin()
         self.draw_board(reel, force_scatters)
-        self.wc_landed = sum(1 for c, r in self.all_cells() if self.is_wild(self.board[c][r]))
+        self.wc_landed_cells = {(c, r) for c, r in self.all_cells() if self.is_wild(self.board[c][r])}
+        self.wc_landed = len(self.wc_landed_cells)
         if drop_wilds:
             self.drop_collected_wilds(drop_wilds)
         if min_wild_weapon:
@@ -309,38 +310,49 @@ class GameState(GameStateOverride):
                   "special_symbol_functions"}
 
     def play_floor_spin(self, reel, args, boost) -> None:
-        """bonus_floor_spins (designer 2026-11-30, Legendary): no top-up at Bonus end. In the last free spins of a
-        Bonus still under its floor, the spin is one of `candidates` real plays of this spin (same state, other draws):
-        the smallest one that reaches a target of ~200 / 400 / 600 / 800x (the shortfall spread over the spins left;
-        the biggest one if none does), and on the last spin the smallest one that clears the floor. Every spin shown is a real game spin."""
+        """bonus_floor_spins (designer 2026-11-30 / 12-01): no top-up at Bonus end. In the last `late_spins` free
+        spins of a Bonus still under its floor, the spin is one of `candidates` real plays of this spin (same state,
+        other draws). The Bonus aims at floor + a random overshoot drawn once (so the last spin is not the one that
+        always jumps), spread evenly over the spins left: each spin keeps the smallest play that reaches its share
+        (snapped to `targets`), else the biggest one. The last spin keeps the smallest play that reaches the aim, else
+        the floor; if none does, a play that lands a Scatter (more spins, the Bonus goes on), else the biggest one.
+        Every spin shown is a real game spin."""
         won = self.win_manager.freegame_wins
-        short, left = boost["floor"] - won, self.free_spins_left + 1
+        if getattr(self, "floor_aim", None) is None:
+            lo, hi = boost.get("overshoot", (0, 0))
+            self.floor_aim = boost["floor"] + random.uniform(lo, hi)
+        aim, floor, left = self.floor_aim - won, boost["floor"] - won, self.free_spins_left + 1
         last = self.free_spins_left == 0
-        if not last and random.random() >= boost.get("chance", 1.0):
+        # steer only a Bonus that is really behind: the aim per spin left above what a spin normally pays
+        behind = aim / left > boost.get("steer_above", 0)
+        if not last and (not behind or random.random() >= boost.get("chance", 1.0)):
             self.play_one_spin(reel, **args)
             return
         targets = boost["targets"]
-        want = short / left
+        want = aim / left
         near = [t for t in targets if 0.5 * want <= t <= 1.5 * want] or [min(targets, key=lambda t: abs(t - want))]
-        target = random.choice(near)
+        target = aim if last else random.choice(near)
         snap = {k: copy.deepcopy(v) for k, v in self.__dict__.items() if k not in self._SNAP_SKIP}
         seed0 = random.getrandbits(48)
-        results = []
+        results = []  # (play, spin win, free spins left after it)
         for j in range(boost.get("last_candidates", boost["candidates"]) if last else boost["candidates"]):
             self.__dict__.update(copy.deepcopy(snap))
             random.seed(seed0 + j)
             self.play_one_spin(reel, **args)
-            results.append((j, self.win_manager.spin_win))  # freegame_wins only updates after the spin
-        # the smallest play that reaches the target, else the biggest one; the last spin aims past the floor by a
-        # random overshoot (boost["overshoot"] = [lo, hi]) so totals do not bunch just above it
-        lo, hi = boost.get("overshoot", (0, 0))
-        need = short + random.uniform(lo, hi) if last else target
-        ok = [r for r in results if r[1] >= need] or ([r for r in results if r[1] >= short] if last else [])
-        j = min(ok, key=lambda r: r[1])[0] if ok else max(results, key=lambda r: r[1])[0]
+            results.append((j, self.win_manager.spin_win, self.free_spins_left))  # freegame_wins updates later
+            if self.wincap_triggered:  # 2026-12-03: a chosen spin is never a Max Win; Max Wins stay natural
+                results[-1] = (j, -1.0, self.free_spins_left)
+        ok = [r for r in results if r[1] >= target] or ([r for r in results if r[1] >= floor] if last else [])
+        if ok:
+            j = min(ok, key=lambda r: r[1])[0]
+        else:
+            more = [r for r in results if r[2] > 0] if last else []
+            j = max(more or results, key=lambda r: r[1])[0]
         self.__dict__.update(snap)
         if self.config.floor_spin_debug_event:  # replay viewer only: mark the chosen spin (no RNG used)
-            emit(self, "floorSpin", target=round(short if last else target, 2), last=last, plays=len(results),
-                 chosenWin=round(results[j][1], 2), reached=sum(r[1] >= (short if last else target) for r in results))
+            emit(self, "floorSpin", target=round(target, 2), last=last, plays=len(results),
+                 chosenWin=round(results[j][1], 2), reached=sum(r[1] >= target for r in results),
+                 extraSpins=results[j][2] > 0)
         random.seed(seed0 + j)
         self.play_one_spin(reel, **args)
 
@@ -367,7 +379,24 @@ class GameState(GameStateOverride):
         self.win_manager.update_gametype_wins(self.gametype)
 
     def stage_reel(self) -> str:
-        """Reel for the current Bonus stage: the tier's own reels if it has them."""
+        """Reel for the current Bonus stage: the tier's own reels if it has them. wild_phases (designer 2026-12-01,
+        Legendary): the first `early_spins` spins use the high-Wild reels; later spins use the low-Wild reels only once
+        the Bonus has won `high_mark` and every Wild landed so far has connected (rule "and"; "or" = either one);
+        otherwise the high-Wild reels stay."""
+        ph = self.config.wild_phases.get(self.bonus_tier)
+        if ph:
+            spin = getattr(self, "bonus_spin_no", 1)
+            done = (self.wild_landed_n > 0 and self.wild_conn_n >= self.wild_landed_n)
+            high = self.win_manager.freegame_wins >= ph["high_mark"]
+            # rule "and" (designer 2026-12-01): fewer Wilds only once the Bonus is high enough AND every Wild so far
+            # has connected; "or": either is enough
+            low = spin > ph["early_spins"] and ((done and high) if ph.get("rule", "and") == "and" else (done or high))
+            cu = ph.get("catchup")  # designer 2026-12-03: a Bonus behind its floor plays the high-Wild reels (no re-spins)
+            if cu and spin > ph["early_spins"]:
+                need = (cu["floor"] - self.win_manager.freegame_wins) / (self.free_spins_left + 1)
+                if need > cu["per_spin"]:
+                    return f"{cu.get('reel', ph['high'])}_{self.stage}"
+            return f"{ph['low'] if low else ph['high']}_{self.stage}"
         return self.config.tier_stage_reel.get(self.bonus_tier, {}).get(self.stage) or self.config.bonus_stage_reel[self.stage]
 
     # ---------------------------------------------------------------------------
@@ -385,6 +414,8 @@ class GameState(GameStateOverride):
             self.reset_tumble("bonus")
         self.reserve = {p: 0 for p in cfg.power_names}
         self.wc_total, self.wc_pending = 0, 0  # Wild Collect (wild_collect_tiers)
+        self.floor_aim = None  # bonus_floor_spins: this Bonus's aim, drawn at its first chosen spin
+        self.wild_landed_n, self.wild_conn_n, self.bonus_spin_no = 0, 0, 0  # wild_phases bookkeeping
         # Q25: lit cells reset, except the Scatter cells that triggered the Bonus
         self.lit = set(self.all_cells()) if tier in cfg.full_lit_tiers else set(trigger_cells)
         self.last_endless_hp = None
@@ -405,6 +436,7 @@ class GameState(GameStateOverride):
         dead_streak = 0  # free spins in a row that paid nothing and dealt no damage (dead_spin_guard_after)
         while self.free_spins_left > 0 and not self.wincap_triggered:
             spin_no += 1
+            self.bonus_spin_no = spin_no
             self.free_spins_left -= 1
             self.win_manager.reset_spin_win()
             if self.stage_cleared:

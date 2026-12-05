@@ -96,12 +96,25 @@ class GameExecutables(GameCalculations):
         """Tumble mode, spin end: (the spin's line pay + its chest coins) x the tumble multi."""
         base, self.tumble_base = self.tumble_base, 0.0
         add = self.config.tumble_combine == "add"
+        collected = False
+        if self.wild_collecting():
+            landed = self.wc_landed
+            conn = len(getattr(self, "wc_landed_cells", set()) & self.spin_wild_conn)
+            self.wild_landed_n = getattr(self, "wild_landed_n", 0) + landed  # wild_phases: landed vs connected Wilds
+            self.wild_conn_n = getattr(self, "wild_conn_n", 0) + conn
+            # wild_collect_connected (designer 2026-12-02): only landed Wilds that connected add +1, and they count
+            # for this spin's pay already; otherwise every landed Wild adds +1 from the next spin on
+            if self.config.wild_collect_connected:
+                if conn:
+                    self.wc_total += conn
+                    emit(self, "wildCollect", added=conn, total=self.wc_total, multi=self.wc_total + 1, connected=True)
+                collected = True
         f = self.tumble_factor()
         if base > 0 and not self.wincap_triggered:
             paid = self.award(base * f)
             emit(self, "tumbleWin", base=round(base, 4), wildSum=self.tumble_wild, bossMults=list(self.tumble_boss),
                  multi=f, paid=round(paid, 4), **({"globalBefore": self.tumble_acc} if add else {}))
-        if self.wild_collecting():  # only Wilds the reels landed this spin are collected (not dropped / power Wilds)
+        if self.wild_collecting() and not collected:  # only Wilds the reels landed (not dropped / power Wilds)
             new = self.wc_landed
             if new:
                 self.wc_total += new
@@ -117,6 +130,7 @@ class GameExecutables(GameCalculations):
             self.tumble_wild, self.tumble_boss = 0, []
 
     def begin_spin(self) -> None:
+        self.spin_wild_conn = set()
         self.tumble_base = 0.0
         self.chain_passes = 0
         if self.config.tumble_multi and self.tumble_scope() == "spin":
@@ -681,6 +695,7 @@ class GameExecutables(GameCalculations):
         names = {w["symbol"] for w in wins if w["symbol"] in self.config.basic_symbols}
         wild_cells = {(p["reel"], p["row"]) for w in wins for p in w["positions"]
                       if self.is_wild(self.board[p["reel"]][p["row"]])}
+        self.spin_wild_conn = getattr(self, "spin_wild_conn", set()) | wild_cells  # wild_phases: connected Wilds
         cells, hits = [], []
         for c, r in self.all_cells():
             s = self.board[c][r]
@@ -833,9 +848,37 @@ class GameExecutables(GameCalculations):
             if name == "replace" and not self._replace_eligible():
                 continue  # nothing to replace: it stays in reserve
             self.reserve[name] -= 1
-            fn()
+            self.power_low_impact(fn)
             acted = True
         return acted
+
+    def power_low_impact(self, fn) -> None:
+        """power_low_impact_tries > 1 (designer 2026-12-03, more animation at the same payout): the power is tried
+        that many times from the same board and the try whose board pays least (paytable only) is kept, stopping at
+        the first try that adds no win. Only the kept try's events stay in the book."""
+        tries = int(self.weights("power_low_impact_tries") or 0)
+        if tries <= 1:
+            return fn()
+        board0 = [col[:] for col in self.board]
+        enh0 = [col[:] for col in self.enhance]
+        pw0 = set(getattr(self, "power_wilds", set()))
+        n0 = len(self.book.events)
+        best = None
+        for _ in range(tries):
+            self.board = [col[:] for col in board0]
+            self.enhance = [col[:] for col in enh0]
+            self.power_wilds = set(pw0)
+            fn()
+            pay = sum(w["win"] for w in self.evaluate_lines())
+            if best is None or pay < best[0]:
+                best = (pay, [col[:] for col in self.board], [col[:] for col in self.enhance], set(self.power_wilds),
+                        self.book.events[n0:])
+            del self.book.events[n0:]
+            if pay == 0:
+                break
+        _, self.board, self.enhance, self.power_wilds, evs = best
+        for e in evs:
+            self.book.add_event(e)
 
     def resolve_actions_doc(self) -> None:
         """Section 8 order: (1)-(5) lines until nothing connects, (6) weapons, (7) open the chests of killed bosses
