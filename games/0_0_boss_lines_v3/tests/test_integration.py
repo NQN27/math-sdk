@@ -15,7 +15,8 @@ def rounds(gs, cfg, mode, crit, n=N):
         yield gs
 
 
-CASES = [("base", "basegame"), ("base", "0"), ("base", "freegame"), ("ante", "basegame"),
+CASES = [("base", "basegame"), ("base", "0"), ("base", "freegame"), ("ante", "basegame"), ("super_ante", "0"),
+         ("super_ante", "freegame"),
          ("feature", "basegame"), ("buy3", "freegame"), ("buy4", "freegame"),
          ("random_bonus", "freegame")]
 
@@ -244,3 +245,77 @@ def test_wild_coin_min_and_table(gs, cfg):
         assert vals and all(v in (2, 5) for v in vals)
     finally:
         cfg.wild_coin_min_value, cfg.wild_coin_value_weights, cfg.tier_weights = old
+
+
+
+FORCED_CHECK = """
+import sys
+sys.path[:0] = [r"{sdk}", r"{game}"]
+from gamestate import GameState
+from game_config import GameConfig
+from src.wins.win_manager import WinManager
+c = GameConfig()
+c.force_wincap_natural = True
+g = GameState(c)
+g.betmode, g.criteria = "{mode}", "wincap"
+g.win_manager = WinManager(c.basegame_type, c.freegame_type, c.wincap)
+for i in range(6):
+    g.run_spin(i)
+    assert g.final_win == c.wincap
+    for e in g.book.events:
+        wilds = e.get("wilds", []) if e["type"] == "wildEvents" else [e] if e["type"] == "wildEvent" else []
+        assert not any(w.get("event") == "coin" for w in wilds), "Wild coin"
+        if e["type"] == "chestOpened" and any(x.get("value", 0) >= c.wincap for x in e["gifts"]):
+            assert (e.get("upgradedTo") or e["chest"]) == "red", e
+print("ok")
+"""
+
+
+@pytest.mark.parametrize("mode", ["base", "feature", "buy3", "random_bonus", "super_ante"])
+def test_forced_maxwin_natural_path(mode):
+    """force_wincap_natural, on the baked config (the rule defaults still have Wild events): a forced Max Win book
+    shows no Wild coin (Wilds have had no events since 2026-10-29) and any 25,000x bag comes from a red chest."""
+    import os
+    import subprocess
+    import sys
+    game = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = {k: v for k, v in os.environ.items() if k != "BL3_RULE_DEFAULTS"}
+    code = FORCED_CHECK.format(sdk=os.path.dirname(os.path.dirname(game)), game=game, mode=mode)
+    out = subprocess.run([sys.executable, "-c", code], cwd=game, env=env, capture_output=True, text=True)
+    assert out.returncode == 0 and "ok" in out.stdout, out.stderr[-2000:]
+
+
+BOOST_CHECK = """
+import sys
+sys.path[:0] = [r"{sdk}", r"{game}"]
+from gamestate import GameState
+from game_config import GameConfig
+from src.wins.win_manager import WinManager
+c = GameConfig()
+g = GameState(c)
+g.betmode, g.criteria = "{mode}", c.wincap_boost_criteria["{mode}"][0]
+g.win_manager = WinManager(c.basegame_type, c.freegame_type, c.wincap)
+for i in range(3):
+    g.run_spin(i)
+    assert g.final_win == c.wincap
+    assert "{mode}" == "feature" or any(e["type"] == "bonusStart" for e in g.book.events)
+    for e in g.book.events:
+        items = {{"chestOpened": e.get("gifts", []), "treasureSymbols": e.get("cells", []), "wildEvents": e.get("wilds", []),
+                 "wildEvent": [e]}}.get(e["type"], [])  # single coins / bags (a summed treasureMaxwin is fine)
+        assert max((x.get("value") or 0 for x in items), default=0) < c.wincap, e
+print("ok")
+"""
+
+
+@pytest.mark.parametrize("mode", ["base", "buy3", "super_ante", "feature"])
+def test_boosted_maxwin_without_item(mode):
+    """designer_maxwin_2026_12_07: a "wincapx" book reaches the 25,000x cap inside a Bonus without any 25,000x coin,
+    bag or Treasure coin."""
+    import os
+    import subprocess
+    import sys
+    game = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = {k: v for k, v in os.environ.items() if k != "BL3_RULE_DEFAULTS"}
+    code = BOOST_CHECK.format(sdk=os.path.dirname(os.path.dirname(game)), game=game, mode=mode)
+    out = subprocess.run([sys.executable, "-c", code], cwd=game, env=env, capture_output=True, text=True)
+    assert out.returncode == 0 and "ok" in out.stdout, out.stderr[-2000:]

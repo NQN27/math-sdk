@@ -99,7 +99,8 @@ class GameExecutables(GameCalculations):
         collected = False
         if self.wild_collecting():
             landed = self.wc_landed
-            conn = len(getattr(self, "wc_landed_cells", set()) & self.spin_wild_conn)
+            conn_cells = getattr(self, "wc_landed_cells", set()) & self.spin_wild_conn
+            conn = len(conn_cells)
             self.wild_landed_n = getattr(self, "wild_landed_n", 0) + landed  # wild_phases: landed vs connected Wilds
             self.wild_conn_n = getattr(self, "wild_conn_n", 0) + conn
             # wild_collect_connected (designer 2026-12-02): only landed Wilds that connected add +1, and they count
@@ -107,7 +108,9 @@ class GameExecutables(GameCalculations):
             if self.config.wild_collect_connected:
                 if conn:
                     self.wc_total += conn
-                    emit(self, "wildCollect", added=conn, total=self.wc_total, multi=self.wc_total + 1, connected=True)
+                    # cells: which Wilds added +1 (the front end cannot tell them from power / dropped Wilds)
+                    emit(self, "wildCollect", added=conn, total=self.wc_total, multi=self.wc_total + 1, connected=True,
+                         cells=[pos(self, c, r) for c, r in sorted(conn_cells)])
                 collected = True
         f = self.tumble_factor()
         if base > 0 and not self.wincap_triggered:
@@ -119,7 +122,8 @@ class GameExecutables(GameCalculations):
             if new:
                 self.wc_total += new
                 self.wc_pending = new
-                emit(self, "wildCollect", added=new, total=self.wc_total, multi=self.wc_total + 1)
+                emit(self, "wildCollect", added=new, total=self.wc_total, multi=self.wc_total + 1,
+                     cells=[pos(self, c, r) for c, r in sorted(self.wc_landed_cells)])
         if add:  # this spin's part joins the accumulated Global; the next spin collects afresh
             part = self.tumble_spin_part()
             if self.weights("tumble_acc_rule") == "if2x" and part < 2:
@@ -206,12 +210,16 @@ class GameExecutables(GameCalculations):
         if stage is None:
             return
         if stage == ENDLESS:
-            if self.last_endless_hp is None:
-                hp = self._roll_hp(self.config.stage_hp_range[ENDLESS], ENDLESS)
-            else:
-                hp = self.last_endless_hp + random.choice(self.weights("endless_hp_step_choices"))  # per tier via tier_weights
-            self.last_endless_hp = hp
             zones = self.config.endless_zone
+            # one HP per Endless boss (designer 2026-12-06: 3 bosses like stages 1-5); a new set = each boss's
+            # previous HP + a step (Q9)
+            last, endless_hp = self.last_endless_hp or {}, {}
+            for bid in zones:
+                if bid not in last:
+                    endless_hp[bid] = self._roll_hp(self.config.stage_hp_range[ENDLESS], ENDLESS)
+                else:  # step per tier via tier_weights
+                    endless_hp[bid] = last[bid] + random.choice(self.weights("endless_hp_step_choices"))
+            self.last_endless_hp = endless_hp
         else:
             zones = self.config.boss_zones
         n_min = self.config.stage_min_chest_count
@@ -243,6 +251,8 @@ class GameExecutables(GameCalculations):
                     if cut and all(isinstance(v, dict) for v in cut.values()):  # per stage {stage: {cut: w}} (2026-11-01)
                         cut = cut.get(stage, cut.get(str(stage))) or {0: 1}
                     hp -= get_random_outcome({int(k): w for k, w in cut.items()})
+            else:
+                hp = endless_hp[bid]
             self.bosses.append({"id": bid, "zone": zone, "hp": hp, "hp_max": hp, "alive": True,
                                 "chest": chest_set[i % len(chest_set)] if chest_set else self._roll_chest(stage, bid in sure),
                                 "killed_this_spin": False,
@@ -553,12 +563,20 @@ class GameExecutables(GameCalculations):
         tier (and for the Treasure hunt feature spin, key "treasure_hunt") by
         config.tier_weights; key "heroic" = the Heroic feature spin."""
         key = self.bonus_tier if self.in_bonus else ("treasure_hunt" if self.treasure_hunt else ("heroic" if self.heroic else None))
+        if getattr(self, "wincap_boost", False) and key:  # "wincapx" Max Win book: boosted odds (normal values)
+            table = self.config.force_wincap_boost.get(key, {}).get(name)
+            if table is not None:
+                return table
         table = self.config.tier_weights.get(key, {}).get(name) if key else None
         return table if table is not None else getattr(self.config, name)
 
+    def forced_item(self) -> bool:
+        """A forced Max Win book that reaches the cap through one 25,000x coin / bag (not a boosted "wincapx" one)."""
+        return getattr(self, "force_wincap", False) and not getattr(self, "wincap_boost", False)
+
     def draw_coin(self, min_value: float, min_tier: str = None, table: dict = None) -> float:
         """Coin value >= min_value (and >= min_tier's lowest value), from `table` or the coin table."""
-        if getattr(self, "force_wincap", False):
+        if self.forced_item():
             return 25000
         if self.in_bonus and self.bonus_tier == "epic" and not self.epic_opening:
             min_value = max(min_value, self.config.epic_min_coin)  # N6
@@ -582,7 +600,7 @@ class GameExecutables(GameCalculations):
         connected = {(p["reel"], p["row"]) for w in wins for p in w["positions"]
                      if self.is_wild(self.board[p["reel"]][p["row"]])}
         acted = False
-        chance = 1.0 if (self.heroic or getattr(self, "force_wincap", False)) else self.weights("wild_event_chance")
+        chance = 1.0 if (self.heroic or self.forced_item()) else self.weights("wild_event_chance")
         group = [] if self.heroic else None  # Heroic: every Wild of the pass fires at once, one grouped event
         def out(**data):
             if group is None:
@@ -591,7 +609,9 @@ class GameExecutables(GameCalculations):
                 group.append(data)
         power_chance = (self.weights("power_wild_event_chance")
                         if self.in_bonus and not getattr(self, "force_wincap", False) else None)
-        if self.weights("wild_multi_weights") and not getattr(self, "force_wincap", False):
+        # force_wincap_natural: a forced Max Win book keeps the normal Wild rule (no Wild coin, which no longer exists)
+        forced_events = self.forced_item() and not self.config.force_wincap_natural
+        if self.weights("wild_multi_weights") and not forced_events:
             # designer 2026-10-29: no Wild events any more. Every Wild carries its multiplier from the moment it
             # appears (mostly 1x); connecting, it multiplies its lines and drops a power with a small chance.
             drop = self.weights("wild_power_drop_chance")
@@ -622,7 +642,7 @@ class GameExecutables(GameCalculations):
             if random.random() >= ch:
                 continue
             weights = dict(self.weights("wild_event_weights"))
-            if getattr(self, "force_wincap", False):
+            if self.forced_item():
                 weights = {"coin": 1}
             if self.pick_power() is None:
                 weights.pop("power", None)
@@ -939,8 +959,10 @@ class GameExecutables(GameCalculations):
             ups += 1
         gifts = []
         v = get_random_outcome({float(k): w for k, w in self.weights("chest_tier_bags")[tier].items() if w > 0})
-        if getattr(self, "force_wincap", False):
+        if self.forced_item():
             v = 25000.0
+            if cfg.force_wincap_natural and tier != order[-1]:  # only a red chest holds a 25,000x bag
+                tier = upgraded = order[-1]
         bag = cfg.chest_tier_bag_names.get(tier, self.bag_kind(v))
         if cfg.tumble_multi:
             self.tumble_base += v

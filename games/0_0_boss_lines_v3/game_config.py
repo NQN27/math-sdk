@@ -139,7 +139,7 @@ class GameConfig(Config):
         # 2026-11-02: no HP cut / boss offset, only how often each HP of the rule comes up). Values outside the stage's
         # stage_hp_range are dropped. Missing stage = uniform (or tier_hp_tilt).
         self.stage_hp_weights = {}
-        # Q9: later Endless bosses: previous HP + one of these.
+        # Q9: later Endless bosses: previous HP (of the boss on the same columns) + one of these.
         self.endless_hp_step_choices = list(range(0, 55, 5))
         # Q7: number of low symbols removed AT each stage (cumulative, by stage).
         self.stage_removed_lows = {0: 0, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, ENDLESS: 4}
@@ -491,6 +491,7 @@ class GameConfig(Config):
         # Natural trigger rate per spin of each tier in base / ante (same table).
         self.tier_trigger_rate = {"base": {"bonus": 1 / 350, "super": 1 / 2815, "epic": 1 / 14990},
                                   "ante": {"bonus": 1 / 70, "super": 1 / 563, "epic": 1 / 2998}}
+        self.tier_trigger_rate["super_ante"] = {"bonus": 0.0075, "super": 0.004068, "epic": 0.00201}
         # Max Win (25,000x) rate per tier session, implied by the designer's Google Sheet curves (2026-10-14):
         # Total = sum(value * bucket width), the last bucket (to p100 = 25,000x) is the Max Win share.
         self.tier_maxwin_rate = {"bonus": 0.000108, "super": 0.000855, "epic": 0.01}
@@ -514,6 +515,17 @@ class GameConfig(Config):
         # Optimizer "basegame" fence hr per mode (1 / share of paying base-game books); designer 2026-11-26:
         # dead spins >= 75% incl. the Bonus entries.
         self.basegame_fence_hr = {"base": 3.5, "ante": 3.5}
+        # Forced Max Win books (criteria wincap / gapwin) only through things that exist in normal play: no Wild coin
+        # event (Wilds have had no events since 2026-10-29), a 25,000x bag only from a chest upgraded to red.
+        # Off = SDK default (the next coin / bag becomes 25,000x). Needs new books.
+        self.force_wincap_natural = False
+        # Extra forced Max Win books that never come from a 25,000x item (user 2026-12-07: more, different Max Win
+        # books): criteria "wincapx" / "gapwinx" play a normal Bonus with force_wincap_boost's tables (only odds that
+        # exist in normal play, raised) and are re-simulated until they reach the cap. {mode: (quota, scatter mix)};
+        # {} = off. force_wincap_boost: {tier: {table: weights}}, built by maxwin_boost_tables().
+        self.wincap_boost_books = {}
+        self.force_wincap_boost = {}
+        self.wincap_boost_criteria = {}
         # Buy modes: the gap between cost x RTP and the tier mix pays as extra Max Win books (designer 2026-11-26)
         # instead of a shifted Epic share plus a per-book extra (2026-10-19).
         self.buy_gap_to_maxwin = False
@@ -900,6 +912,8 @@ class GameConfig(Config):
             self.accepted_tuning_2026_11_19()
             self.designer_targets_2026_11_26()
             self.accepted_tuning_2026_12_05()
+            self.designer_endless_2026_12_06()
+            self.designer_maxwin_2026_12_07()
 
         # ---- Bet modes ----------------------------------------------------------------
         def cond(base_reel, **extra):
@@ -909,6 +923,21 @@ class GameConfig(Config):
             return c
 
         maxwin = self.wincap
+
+        def boost_books(mode, reel, gap=False):  # designer_maxwin_2026_12_07: Max Win books not from a 25,000x item
+            if mode not in self.wincap_boost_books:
+                return []
+            quota, mix = self.wincap_boost_books[mode]
+            c = dict(force_wincap=True, wincap_boost=True)
+            if mix:  # feature: no Bonus to force (Heroic / Treasure hunt boosted instead)
+                c.update(force_freegame=True, scatter_triggers=dict(mix))
+            # the SDK wants every criteria to be an optimizer fence name: borrow fences that have no distribution of
+            # their own (a book's fence comes from its records, not from its criteria)
+            name, gap_name = self.wincap_boost_criteria[mode]
+            return ([Distribution(criteria=name, quota=quota, win_criteria=maxwin, conditions=cond(reel, **c))]
+                    + ([Distribution(criteria=gap_name, quota=quota, win_criteria=maxwin,
+                                     conditions=cond(reel, **c, gap_maxwin=True))] if gap else []))
+
         # Scatter mix of the base/ante "freegame" BOOKS only: enough Super/Epic books for the optimizer's
         # tier fences, which then set the real trigger rates (tier_trigger_rate). Not a game rule.
         self.base_book_scatter_mix = getattr(self, "base_book_scatter_mix", None) or {3: 60, 4: 25, 5: 15}
@@ -925,8 +954,24 @@ class GameConfig(Config):
                                                  scatter_triggers=dict(self.base_book_scatter_mix))),
                     Distribution(criteria="0", quota=0.4, win_criteria=0.0, conditions=cond(reel)),
                     Distribution(criteria="basegame", quota=0.5, conditions=cond(reel)),
-                ],
+                ] + boost_books(name, reel),
             ))
+        # Super Ante (designer 2026-12-07): ante reel at cost 25; every round is a Bonus or pays 0 (the base game
+        # pays nothing), so its books are Bonus / 0 / Max Win only
+        self.bet_modes.append(BetMode(
+            name="super_ante", cost=25.0, rtp=self.rtp, max_win=maxwin,
+            auto_close_disabled=False, is_feature=True, is_buybonus=False,
+            distributions=[
+                # Max Win only inside a Bonus (a Super Ante spin without a Bonus pays 0)
+                Distribution(criteria="wincap", quota=0.001, win_criteria=maxwin,
+                             conditions=cond("ANTE", force_wincap=True, force_freegame=True,
+                                             scatter_triggers=dict(self.base_book_scatter_mix))),
+                Distribution(criteria="freegame", quota=0.5,
+                             conditions=cond("ANTE", force_freegame=True,
+                                             scatter_triggers=dict(self.base_book_scatter_mix))),
+                Distribution(criteria="0", quota=0.499, win_criteria=0.0, conditions=cond("ANTE")),
+            ] + boost_books("super_ante", "ANTE"),
+        ))
         self.bet_modes.append(BetMode(
             name="feature", cost=500.0, rtp=self.rtp, max_win=maxwin,
             auto_close_disabled=False, is_feature=False, is_buybonus=True,
@@ -935,7 +980,7 @@ class GameConfig(Config):
                              conditions=cond("HERO", force_wincap=True)),
                 Distribution(criteria="0", quota=0.1, win_criteria=0.0, conditions=cond("HERO")),
                 Distribution(criteria="basegame", quota=0.899, conditions=cond("HERO")),
-            ],
+            ] + boost_books("feature", "HERO"),
         ))
         # Tier means (designer table 2026-10-12): Bonus 91x, Super 245x, Epic 2045x. buy3 97.5/2.4/0.1 pays
         # 96.65x of 96.7x, buy4 97.5/2.5 290.0x of 290.1x, Random Bonus 60/27/13 386.6x of 386.8x.
@@ -972,7 +1017,7 @@ class GameConfig(Config):
                     Distribution(criteria="gapwin", quota=0.001, win_criteria=maxwin,
                                  conditions=cond("BR0", force_wincap=True, force_freegame=True,
                                                  scatter_triggers=triggers, gap_maxwin=True)),
-                ] if self.buy_gap_to_maxwin else []),
+                ] if self.buy_gap_to_maxwin else []) + boost_books(name, "BR0", gap=self.buy_gap_to_maxwin),
             ))
 
     def accepted_tuning_2026_11_11(self) -> None:
@@ -1063,6 +1108,14 @@ class GameConfig(Config):
         # natural trigger rate per spin; ante = 5 x base (3+ Scatters 5 times as often)
         base = {"bonus": 0.002, "super": 1 / 3000, "epic": 1 / 15000, "legendary": 1 / 45000}
         self.tier_trigger_rate = {"base": base, "ante": {t: 5 * p for t, p in base.items()}}
+        # Super Ante (designer sheet 2026-12-06, tab "Tỷ lệ"; tuning/targets/mode_rates_2026-12-06.csv: cost 10, Bonus
+        # 0.75% / Super 0.4068% / Epic 0.201% / Legendary 0.10% = 9.67x). Designer 2026-12-07: cost 25, every rate
+        # x 2.5 = 24.175x = 96.7% x 25, so the base game pays nothing (no basegame fence: a spin without a Bonus
+        # pays 0; any Bonus 1 in 27, dead 96.3%)
+        # Super Ante: Legendary (0.25% x 2% = 5e-5 per round) is common enough for its own exact Max Win fence
+        self.base_maxwin_fence_tiers_by_mode = {"super_ante": ("epic", "legendary")}
+        self.tier_trigger_rate["super_ante"] = {t: 2.5 * p for t, p in
+                                                {"bonus": 0.0075, "super": 0.004068, "epic": 0.00201, "legendary": 0.001}.items()}
         self.tier_mix = {"buy3": {3: 98.0, 4: 1.9, 5: 0.08, 6: 0.02}, "buy4": {4: 98.0, 5: 1.8, 6: 0.2},
                          "random_bonus": {3: 50.0, 4: 40.0, 5: 8.0, 6: 2.0}}
         self.buy_gap_to_maxwin = True
@@ -1128,3 +1181,56 @@ class GameConfig(Config):
         self.tier_weights['legendary'] = {'wild_multi_weights': {1: 1}, 'chest_gift_multi_chance': {}, 'chain_block': {1: [1, 1.0], 2: [1, 1.0], 3: [1, 1.0], 4: [1, 1.0], 5: [1, 1.0], 6: [1, 1.0]}, 'coin_value_weights': {8.0: 40, 10.0: 14, 12.0: 8, 15.0: 6, 20.0: 3.08, 25.0: 1.98, 30.0: 1.32, 40.0: 0.88, 50.0: 0.66, 100.0: 0.264, 150.0: 0.08800000000000001, 200.0: 0.044000000000000004, 250.0: 0.022000000000000002, 500.0: 0.0066, 1000.0: 0.0022, 25000.0: 0.014814153145710265}, 'chest_gift_power_chance': {'dong': 0.18, 'bac': 0.3, 'vang': 0.45, 'kimcuong': 0.6, 'do': 0.45}, 'wild_flash_chance': 0.0, 'wild_power_drop_chance': 0.0, 'treasure_kind_weights': {'coin': 92, 'magnet': 0.8, 'clover': 3.5, 'golden': 0.3, 'star': 0, 'global': 0, 'scatter': 1}, 'clover_factor_weights': {2: 65, 3: 22, 4: 9, 5: 4}, 'golden_factor_weights': {2: 80, 3: 17, 4: 3}, 'power_pick_weights': {'shuffle': 0, 'upgrade': 45, 'transform': 10, 'replace': 45, 'destroy': 0}, 'power_low_impact_tries': 8, 'upgrade_target_weights': {'H5': 1, 'W': 0}}
         self.wild_collect_connected = True
         self.full_lit_tiers = ['epic', 'legendary']
+
+    def maxwin_boost_tables(self, k: float) -> dict:
+        """{tier / "heroic" / "treasure_hunt": {table: weights}} for the "wincapx" books: no 25,000x coin / bag; Treasure Magnet / Clover / Golden
+        Clover, coins >= 100x, chest multi chance, chest multis >= 5x, chest upgrade chance and Wild multis >= 3x
+        all x k (tuning: x4 reaches the cap in 1 of 3 Legendary / 17 Epic / 105 Super / 2,000 Normal sessions,
+        1 of 182 Heroic / 4 Treasure hunt spins)."""
+        out = {}
+        for tier in ("bonus", "super", "epic", "legendary", "heroic", "treasure_hunt"):
+            tw = self.tier_weights.get(tier, {})
+            get = lambda name: tw[name] if tw.get(name) is not None else getattr(self, name)
+            t = out[tier] = {}
+            t["treasure_kind_weights"] = {x: w * (k if x in ("magnet", "clover", "golden") else 1)
+                                          for x, w in get("treasure_kind_weights").items()}
+            t["coin_value_weights"] = {v: (0 if v >= self.wincap else w * (k if v >= 100 else 1))
+                                       for v, w in get("coin_value_weights").items()}
+            t["chest_tier_bags"] = {c: {v: (0 if float(v) >= self.wincap else w) for v, w in b.items()}
+                                    for c, b in get("chest_tier_bags").items()}
+            if get("chest_gift_multi_chance"):
+                t["chest_gift_multi_chance"] = {c: min(1.0, p * k) for c, p in get("chest_gift_multi_chance").items()}
+            t["chest_multi_weights"] = {v: w * (k if v >= 5 else 1) for v, w in get("chest_multi_weights").items()}
+            t["chest_open_upgrade_chance"] = {c: min(0.9, p * k) for c, p in get("chest_open_upgrade_chance").items()}
+            if get("wild_multi_weights"):
+                t["wild_multi_weights"] = {v: w * (k if v >= 3 else 1) for v, w in get("wild_multi_weights").items()}
+        return out
+
+    def designer_maxwin_2026_12_07(self) -> None:
+        """User 2026-12-07: more Max Win books, and more of them not from a single 25,000x coin / bag. The forced item
+        books keep only things that exist in normal play (force_wincap_natural); "wincapx" / "gapwinx" books (one more
+        per 1,000 books, Epic / Legendary-heavy) reach the cap through a boosted normal Bonus. exact_weights then gives
+        every Max Win book of a fence the same weight."""
+        self.force_wincap_natural = True
+        self.force_wincap_boost = self.maxwin_boost_tables(4)
+        epic_leg = {5: 50, 6: 50}
+        self.wincap_boost_books = {"base": (0.001, {5: 1}), "ante": (0.001, {5: 1}), "super_ante": (0.001, epic_leg),
+                                   "feature": (0.001, None),
+                                   # only tiers with their own Max Win fence (buy3: Normal only)
+                                   "buy3": (0.001, {3: 1}), "buy4": (0.001, {4: 40, 5: 30, 6: 30}),
+                                   "random_bonus": (0.001, {4: 40, 5: 30, 6: 30})}
+        # criteria names of those books (wincapx, gapwinx) per mode
+        self.wincap_boost_criteria = {"base": ("epic", None), "ante": ("epic", None), "super_ante": ("wincap_epic", None),
+                                      "feature": ("heroic", None), "buy3": ("super", "epic"),
+                                      "buy4": ("wincap_epic", "legendary"), "random_bonus": ("wincap_epic", "legendary")}
+
+    def designer_endless_2026_12_06(self) -> None:
+        """Designer 2026-12-06: Endless has 3 bosses on columns 1-2 / 3-4 / 5-6 like stages 1-5 (proposal: 1 boss over
+        all 6 columns). Each boss first rolls the Endless HP range (stage 5's); once all 3 are down the next set comes
+        on the next spin, each at its previous HP + a step (Q9). Arrows are no longer divided by 3 in Endless."""
+        self.endless_zone = dict(self.boss_zones)
+        self.arrow_endless_divisor = 1
+        # Super lost ~10x a session (fewer Endless Treasures): SE3 = more Clovers / Golden Clovers in Super Treasures
+        # (2.1 / 0.15 -> 5.2 / 0.38); same seeds, 20k sessions: 229.9 -> 245.6 (1 boss: 240.2), Max Win 2 / 20k
+        self.tier_weights["super"] = {**self.tier_weights["super"], "treasure_kind_weights": {
+            **self.tier_weights["super"]["treasure_kind_weights"], "clover": 5.2, "golden": 0.38}}

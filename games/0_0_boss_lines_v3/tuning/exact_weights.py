@@ -16,8 +16,12 @@ from fractions import Fraction
 
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(GAME, "library")
-COST = {"base": 1, "ante": 3, "feature": 500, "buy3": 100, "buy4": 300, "random_bonus": 400}
+COST = {"base": 1, "ante": 3, "super_ante": 25, "feature": 500, "buy3": 100, "buy4": 300, "random_bonus": 400}
 TOTAL = 2 ** 50
+CAP = 25000 * 100  # Max Win payout (x base bet x 100)
+# user 2026-12-07: inside each fence every Max Win book gets the same weight (the fence's Max Win total is kept, so
+# probability and RTP do not move); the player then meets every Max Win book equally often, not a few of them
+SPREAD_MAXWIN = os.environ.get("SPREAD_MAXWIN", "1") == "1"
 
 
 def matches(fence, book_id, payout, recs):
@@ -75,6 +79,12 @@ def fix(mode):
             new[bid] = w * a
         for bid, w, p in lo:
             new[bid] = w * b
+    if SPREAD_MAXWIN:
+        for books in groups.values():
+            mw = [b for b, _, p in books if p >= CAP]
+            if len(mw) > 1:
+                each = sum(new[b] for b in mw) / len(mw)
+                new.update({b: each for b in mw})
     tot = sum(new.values())
     ints = {bid: max(1, round(v / tot * TOTAL)) for bid, v in new.items()}
     # designer 2026-12-02: the RTP may sit below the target, never above. Integer rounding can leave it ~1e-12 over:
@@ -83,12 +93,16 @@ def fix(mode):
     pay = {bid: p for bid, _, p in rows}
     W = sum(ints.values())
     excess = sum(ints[b] * pay[b] for b in ints) - target * W * 100 * cost
+    hi = max(ints, key=lambda b: (pay[b], ints[b]))
+    lo = min(ints, key=lambda b: (pay[b], -ints[b]))
     if excess > 0:
-        hi = max(ints, key=lambda b: (pay[b], ints[b]))
-        lo = min(ints, key=lambda b: (pay[b], -ints[b]))
         step = -(-excess // (pay[hi] - pay[lo]))  # ceil
         ints[hi] -= int(step)
         ints[lo] += int(step)
+    elif excess < 0:  # the rounding (and max(1, ...)) can also leave it ~4e-10 under: move back, staying at or below
+        step = -excess // (pay[hi] - pay[lo])  # floor
+        ints[lo] -= int(step)
+        ints[hi] += int(step)
     with open(pub, "w", newline="") as fh:
         for bid, _, p in rows:
             fh.write(f"{bid},{ints[bid]},{p}\n")
@@ -96,7 +110,10 @@ def fix(mode):
     W = sum(ints.values())
     pay = {bid: p for bid, _, p in rows}
     rtp = Fraction(sum(ints[b] * pay[b] for b in ints), W * 100 * cost)
-    print(f"{mode:13s} RTP {float(rtp) * 100:.12f}%  (target {sum(float(f['rtp']) for f in fences) * 100:.12f}%)")
+    mw = [ints[b] for b in ints if pay[b] >= CAP]
+    eff = sum(mw) ** 2 / sum(x * x for x in mw) if mw else 0
+    print(f"{mode:13s} RTP {float(rtp) * 100:.12f}%  (target {sum(float(f['rtp']) for f in fences) * 100:.12f}%)  "
+          f"Max Win 1 in {W / max(1, sum(mw)):,.0f}, {len(mw)} books (effective {eff:.1f})")
 
 
 if __name__ == "__main__":

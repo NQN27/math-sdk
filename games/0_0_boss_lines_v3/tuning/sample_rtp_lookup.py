@@ -14,7 +14,7 @@ import sys
 
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(GAME, "library")
-COST = {"base": 1, "ante": 3, "feature": 500, "buy3": 100, "buy4": 300, "random_bonus": 400}
+COST = {"base": 1, "ante": 3, "super_ante": 25, "feature": 500, "buy3": 100, "buy4": 300, "random_bonus": 400}
 TIER_MEAN = {"bonus": 91.0, "super": 245.0, "epic": 2045.0}
 FEATURE_MEAN = {"heroic": 403.0, "treasure_hunt": 564.0}
 SAMPLE_N = (5, 20, 100, 1000)

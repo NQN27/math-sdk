@@ -15,6 +15,7 @@ class GameStateOverride(GameExecutables):
         self.treasure_hunt = False
         self.no_scatter_spin = False
         self.force_wincap = False
+        self.wincap_boost = False
         self.bonus_below_floor = False  # bonus_min_total_win_mode "reject": this Bonus ended under the floor
         self.global_mult = 0
         self.tumble_base, self.tumble_wild, self.tumble_boss = 0.0, 0, []  # tumble multi (designer 2026-10-30)

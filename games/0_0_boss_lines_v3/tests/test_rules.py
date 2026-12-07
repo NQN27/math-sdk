@@ -97,6 +97,26 @@ def test_endless_single_boss_spans_all_columns(gs):
     assert gs.bosses[0]["hp"] >= first
 
 
+def test_endless_three_bosses_each_grow_from_own_hp(gs, monkeypatch):
+    # designer 2026-12-06: Endless = 3 bosses like stages 1-5, each next set >= that boss's previous HP; arrows / 1
+    monkeypatch.setattr(gs.config, "endless_zone", dict(gs.config.boss_zones))
+    monkeypatch.setattr(gs.config, "arrow_endless_divisor", 1)
+    gs.spawn_stage(ENDLESS)
+    assert [b["zone"] for b in gs.bosses] == list(gs.config.boss_zones.values())
+    lo, hi = gs.config.stage_hp_range[ENDLESS]
+    first = {b["id"]: b["hp"] for b in gs.bosses}
+    assert all(lo <= h <= hi and h % 5 == 0 for h in first.values())
+    gs.spawn_stage(ENDLESS)
+    steps = gs.config.endless_hp_step_choices
+    assert all(b["hp"] - first[b["id"]] in steps for b in gs.bosses)
+    b = gs.bosses[0]
+    b["hp_max"] = 100
+    random.seed(0)
+    k = random.choice(gs.config.arrow_k_choices)
+    random.seed(0)
+    assert gs.arrow_damage(b) == round_half_up(3 + 100 * k)
+
+
 def test_stage_hp_ranges_and_multiple_of_5(gs, cfg):
     random.seed(1)
     for stage in range(0, 6):
@@ -1556,6 +1576,32 @@ def test_legendary_bonus(gs, cfg):
     finally:
         cfg.scatter_to_tier, cfg.max_scatters_on_board, cfg.bonus_min_multi_wilds, cfg.full_lit_tiers = old
         del gs.play_one_spin
+        gs.reset_book()
+
+
+def test_legendary_wild_collect_names_its_cells(gs, cfg, monkeypatch):
+    """Legendary wildCollect lists the Wilds that added +1 (the front end could not tell them from power / dropped
+    Wilds): connected rule = the landed Wilds that connected; otherwise = every landed Wild."""
+    monkeypatch.setattr(cfg, "wild_collect_tiers", ("legendary",))
+    pad = 1 if cfg.include_padding else 0
+    try:
+        for connected, want in ((True, [(1, 2), (4, 0)]), (False, [(0, 3), (1, 2), (4, 0)])):
+            monkeypatch.setattr(cfg, "wild_collect_connected", connected)
+            gs.reset_book()
+            gs.in_bonus, gs.bonus_tier = True, "legendary"  # after reset_book, which clears them
+            gs.begin_spin()
+            gs.wc_total, gs.tumble_wild, gs.tumble_boss, gs.tumble_base, gs.tumble_acc = 0, 0, [], 1.0, 0
+            gs.wc_landed_cells = {(0, 3), (1, 2), (4, 0)}  # landed Wilds; (5, 1) is a power Wild
+            gs.wc_landed = 3
+            gs.spin_wild_conn = {(1, 2), (4, 0), (5, 1)}
+            gs.settle_tumble()
+            ev = next(e for e in gs.book.events if e["type"] == "wildCollect")
+            assert ev["added"] == len(want)
+            assert [(p["reel"], p["row"] - pad) for p in ev["cells"]] == want
+            gs.win_manager.reset_end_round_wins()
+    finally:
+        gs.in_bonus, gs.bonus_tier = False, None
+        gs.wc_total, gs.tumble_acc = 0, 0
         gs.reset_book()
 
 

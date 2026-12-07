@@ -29,6 +29,7 @@ class GameState(GameStateOverride):
             self.reset_book()
             cond = self.get_current_distribution_conditions()
             self.force_wincap = bool(cond["force_wincap"])
+            self.wincap_boost = bool(cond.get("wincap_boost"))  # "wincapx": boosted odds, no 25,000x item
             if self.betmode == "feature":
                 self.run_feature_spin(cond)
             else:

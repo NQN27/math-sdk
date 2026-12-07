@@ -35,9 +35,9 @@ ARROW_BOOST_COLS = {3: 1.4, 4: 1.4, 5: 1.4}
 # spin collected ~1.38 extra spins on average (every refilled cell can draw a
 # Scatter), so the Bonus never ran out of spins - see README.
 REEL_SPECS = {  # accepted 2026-11-11: Normal LH8 (BON_S*), Super SP17 (SUPX_*), Epic EP34 (EPX_*); older f17 reels kept
-    "BR0": dict(removed=0, wild=1.3, sc=0.9, weapon=0.3, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),  # BS15 (2026-11-30)
-    "ANTE": dict(removed=0, wild=1.7, sc=2.0, weapon=0.45, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),  # BS16 (2026-11-30)
-    "HERO": dict(removed=4, wild=0.8, sc=0.0, weapon=0.0),  # Heroic HR30 (2026-11-19)
+    "BR0": dict(removed=0, wild=1.3, sc=0.9, weapon=0.3, weapon_per_reel=True, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),  # BS15 (2026-11-30)
+    "ANTE": dict(removed=0, wild=1.7, sc=2.0, weapon=0.45, weapon_per_reel=True, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),  # BS16 (2026-11-30)
+    "HERO": dict(removed=4, wild=0.8, sc=0.0, weapon=0.3, weapon_per_reel=True),  # Heroic HR30 (2026-11-19) + weapons
     "BON_S1": dict(removed=0, wild=1.7, sc=0.34, weapon=1.9, shape={'L1': 40, 'L2': 40, 'L3': 40, 'L4': 40, 'H1': 24, 'H2': 23, 'H3': 21, 'H4': 19, 'H5': 16}, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}, weapon_adjust={'0': {'BM': -1, 'SW': -1}, '1': {'BM': -1, 'SW': -1}, '2': {'BM': -1, 'SW': -1}, '3': {'BM': -1}, '4': {'BM': -1}, '5': {'BM': -1}}),
     "BON_S2": dict(removed=1, wild=1.8, sc=0.34, weapon=3.3, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}, weapon_adjust={'0': {'LT': -1}, '1': {'LT': -1}, '2': {'LT': -1}, '3': {'LT': -1}, '4': {'LT': -1}, '5': {'LT': -1}}),
     "BON_S3": dict(removed=2, wild=1.0, sc=0.34, weapon=4.0, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}),
@@ -102,13 +102,37 @@ def place_specials(n, counts, rng, gap=5):
     return placed
 
 
+def reel_weapons(name, spec):
+    """weapon_per_reel (user 2026-12-07: weapons DO appear in base / ante / Heroic): a low weapon % counted per column
+    rounds every weapon type to 0 (0.3% = 0.9 weapons per column). Count the reel's weapons over all its columns
+    instead, split them by WEAPON_MIX (largest remainder) and deal them over the columns: [{symbol: count}] per column."""
+    total = round(spec["weapon"] / 100 * N_ROWS_STRIP * N_COLS)
+    ratio = sum(WEAPON_MIX.values())
+    exact = {s: total * r / ratio for s, r in WEAPON_MIX.items()}
+    counts = {s: int(x) for s, x in exact.items()}
+    for s in sorted(exact, key=lambda s: exact[s] - counts[s], reverse=True)[: total - sum(counts.values())]:
+        counts[s] += 1
+    rng = random.Random(seed_for(name, "weapons"))
+    syms = [s for s, k in counts.items() for _ in range(k)]
+    rng.shuffle(syms)
+    cols = list(range(N_COLS))
+    rng.shuffle(cols)
+    out = [{} for _ in range(N_COLS)]
+    for i, s in enumerate(syms):
+        c = cols[i % N_COLS]
+        out[c][s] = out[c].get(s, 0) + 1
+    return out
+
+
 def build_column(name, col, spec):
     rng = random.Random(seed_for(name, col))
     n = N_ROWS_STRIP
     counts = {}
     if spec["sc"] > 0:
         counts["SC"] = max(1, round(spec["sc"] / 100 * n))
-    total_w = round(spec["weapon"] / 100 * n)
+    if spec.get("weapon_per_reel"):
+        counts.update(reel_weapons(name, spec)[col])
+    total_w = 0 if spec.get("weapon_per_reel") else round(spec["weapon"] / 100 * n)
     mix = dict(WEAPON_MIX)
     boost = {int(k): v for k, v in spec.get("arrow_boost", ARROW_BOOST_COLS).items()}  # per reel (tuning, 2026-11-02)
     mix["AR"] *= boost.get(col, 1.0)
@@ -156,15 +180,19 @@ def build_column(name, col, spec):
     return [placed[r] if r in placed else next(it) for r in range(n)]
 
 
-def main():
+def main(names=()):
+    """python gen_reels.py [REEL ...]: rebuild only the named reels (default: all)."""
     os.makedirs(REELS_DIR, exist_ok=True)
     for name, spec in REEL_SPECS.items():
+        if names and name not in names:
+            continue
         cols = [build_column(name, c, spec) for c in range(N_COLS)]
         with open(os.path.join(REELS_DIR, f"{name}.csv"), "w", newline="") as f:
             for r in range(N_ROWS_STRIP):
                 f.write(",".join(cols[c][r] for c in range(N_COLS)) + "\n")
-    print("wrote", ", ".join(REEL_SPECS), "to", REELS_DIR)
+    print("wrote", ", ".join(names or REEL_SPECS), "to", REELS_DIR)
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(sys.argv[1:])

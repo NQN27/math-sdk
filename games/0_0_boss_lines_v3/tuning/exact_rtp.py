@@ -17,7 +17,7 @@ SDK = os.path.dirname(os.path.dirname(GAME))
 for p in (SDK, GAME, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
-COST = {"base": 1, "ante": 3, "feature": 500, "buy3": 100, "buy4": 300, "random_bonus": 400}
+COST = {"base": 1, "ante": 3, "super_ante": 25, "feature": 500, "buy3": 100, "buy4": 300, "random_bonus": 400}
 TARGET = Fraction(967, 1000)
 
 

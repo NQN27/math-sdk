@@ -1,0 +1,48 @@
+
+base: 1,125,899,906,854,140 total weight
+  tier       1 in (rounds)                   maxwin                multi>=10                multi>=20                multi>=30                multi>=40                boss<=10%                boss<=20% near (x30+ or boss<=10%)
+  bonus                500   0.000%      0b            3.461%    267b   inf/MW   0.079%     43b   inf/MW   0.010%     12b   inf/MW   0.002%      8b   inf/MW   4.485%    355b   inf/MW   9.777%    800b   inf/MW   4.494%    365b   inf/MW
+  super              3,000   0.014%      2b            9.291%    265b 652.1/MW   0.502%     28b  35.3/MW   0.132%      6b   9.3/MW   0.015%      1b   1.0/MW   4.855%    185b 340.7/MW  10.306%    434b 723.3/MW   4.930%    190b 346.0/MW
+  epic              15,000   0.500%    118b           37.837%    652b  75.7/MW   5.102%     96b  10.2/MW   1.363%     25b   2.7/MW   0.443%      6b   0.9/MW   5.632%     86b  11.3/MW  10.834%    178b  21.7/MW   6.996%    111b  14.0/MW
+  legendary         45,000   0.117%     33b            2.811%     35b  24.0/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   6.630%     70b  56.7/MW  11.430%    119b  97.7/MW   6.630%     70b  56.7/MW
+
+ante: 1,125,899,906,842,549 total weight
+  tier       1 in (rounds)                   maxwin                multi>=10                multi>=20                multi>=30                multi>=40                boss<=10%                boss<=20% near (x30+ or boss<=10%)
+  bonus                100   0.000%      0b            5.031%    281b   inf/MW   0.346%     36b   inf/MW   0.010%      6b   inf/MW   0.004%      3b   inf/MW   4.843%    329b   inf/MW  10.382%    786b   inf/MW   4.852%    335b   inf/MW
+  super                600   0.000%      0b           10.220%    246b   inf/MW   0.418%     28b   inf/MW   0.003%      6b   inf/MW   0.001%      2b   inf/MW   3.242%    226b   inf/MW   7.521%    459b   inf/MW   3.245%    232b   inf/MW
+  epic               3,000   0.500%    114b           35.920%    707b  71.8/MW   6.373%    106b  12.7/MW   2.251%     27b   4.5/MW   0.583%      9b   1.2/MW   5.795%    107b  11.6/MW  12.923%    196b  25.8/MW   8.026%    132b  16.1/MW
+  legendary          9,000   0.242%     38b            3.081%     34b  12.7/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   6.214%     60b  25.6/MW  11.387%    115b  47.0/MW   6.214%     60b  25.6/MW
+
+super_ante: 1,125,899,906,817,763 total weight
+  tier       1 in (rounds)                   maxwin                multi>=10                multi>=20                multi>=30                multi>=40                boss<=10%                boss<=20% near (x30+ or boss<=10%)
+  bonus                 53   0.000%     51b            4.924%   1070b 180224.5/MW   0.435%    162b 15905.4/MW   0.066%     48b 2399.6/MW   0.011%     20b 416.6/MW   4.698%   1413b 171955.5/MW  10.485%   3208b 383740.7/MW   4.764%   1459b 174349.6/MW
+  super                 98   0.000%     26b           10.721%   1028b 24704.7/MW   0.646%    125b 1489.5/MW   0.067%     25b 153.4/MW   0.018%      8b  41.1/MW   4.659%    906b 10736.4/MW   9.462%   1870b 21803.9/MW   4.724%    930b 10886.5/MW
+  epic                 199   0.500%     31b           44.638%   2752b  89.3/MW   5.786%    403b  11.6/MW   0.837%     84b   1.7/MW   0.162%     25b   0.3/MW   5.087%    425b  10.2/MW   9.940%    825b  19.9/MW   5.919%    506b  11.8/MW
+  legendary            400   2.000%    198b            2.893%    123b   1.4/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   5.848%    261b   2.9/MW  11.068%    501b   5.5/MW   5.848%    261b   2.9/MW
+
+feature: 1,125,899,906,837,955 total weight
+  tier       1 in (rounds)                   maxwin                multi>=10                multi>=20                multi>=30                multi>=40                boss<=10%                boss<=20% near (x30+ or boss<=10%)
+  bonus                 91   0.000%      0b            2.011%     37b   inf/MW   0.051%      8b   inf/MW   0.020%      4b   inf/MW   0.013%      1b   inf/MW   7.024%     79b   inf/MW  15.269%    167b   inf/MW   7.044%     83b   inf/MW
+  super                200   0.000%      0b            9.688%     45b   inf/MW   1.739%      5b   inf/MW   0.548%      2b   inf/MW   0.540%      1b   inf/MW   4.357%     28b   inf/MW  11.619%     67b   inf/MW   4.905%     30b   inf/MW
+  epic               1,000   0.000%      0b           32.330%     32b   inf/MW   7.196%      6b   inf/MW   0.000%      0b   inf/MW   0.000%      0b   inf/MW   8.206%      8b   inf/MW  11.595%     12b   inf/MW   8.206%      8b   inf/MW
+  legendary          2,000   0.000%      0b           15.775%      2b   inf/MW   0.000%      0b   inf/MW   0.000%      0b   inf/MW   0.000%      0b   inf/MW  19.206%      5b   inf/MW  19.804%      8b   inf/MW  19.206%      5b   inf/MW
+
+buy3: 1,125,899,906,845,908 total weight
+  tier       1 in (rounds)                   maxwin                multi>=10                multi>=20                multi>=30                multi>=40                boss<=10%                boss<=20% near (x30+ or boss<=10%)
+  bonus                  1   0.004%    268b            5.146%   2820b 1352.5/MW   0.615%    412b 161.7/MW   0.144%    128b  37.9/MW   0.039%     55b  10.3/MW   5.081%   3775b 1335.2/MW  11.365%   8574b 2986.9/MW   5.218%   3895b 1371.4/MW
+  super                 53   0.015%     94b           11.748%   1328b 781.7/MW   0.752%    161b  50.0/MW   0.120%     33b   8.0/MW   0.017%      8b   1.1/MW   4.525%   1049b 301.1/MW   9.231%   2276b 614.2/MW   4.645%   1082b 309.1/MW
+  epic               1,248   0.144%     53b           47.398%   3439b 329.2/MW   5.646%    485b  39.2/MW   0.788%    118b   5.5/MW   0.191%     39b   1.3/MW   4.555%    499b  31.6/MW   9.003%    990b  62.5/MW   5.326%    615b  37.0/MW
+  legendary          4,984   0.328%    182b            3.181%    230b   9.7/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   5.231%    418b  15.9/MW  10.502%    814b  32.0/MW   5.231%    418b  15.9/MW
+
+buy4: 1,125,899,906,839,844 total weight
+  tier       1 in (rounds)                   maxwin                multi>=10                multi>=20                multi>=30                multi>=40                boss<=10%                boss<=20% near (x30+ or boss<=10%)
+  super                  1   0.020%    153b           10.761%   5610b 534.6/MW   1.041%    771b  51.7/MW   0.173%    192b   8.6/MW   0.049%     64b   2.4/MW   4.821%   4361b 239.5/MW  10.222%   9450b 507.8/MW   4.980%   4543b 247.4/MW
+  epic                  56   0.520%    110b           45.112%   7077b  86.8/MW   6.239%   1028b  12.0/MW   0.807%    214b   1.6/MW   0.269%     69b   0.5/MW   4.875%    999b   9.4/MW   9.985%   1978b  19.2/MW   5.652%   1205b  10.9/MW
+  legendary            498   2.464%    440b            3.195%    336b   1.3/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   5.953%    597b   2.4/MW  11.110%   1155b   4.5/MW   5.953%    597b   2.4/MW
+
+random_bonus: 1,125,899,906,834,659 total weight
+  tier       1 in (rounds)                   maxwin                multi>=10                multi>=20                multi>=30                multi>=40                boss<=10%                boss<=20% near (x30+ or boss<=10%)
+  bonus                  2   0.000%     72b            5.178%   1650b 10929.9/MW   0.557%    242b 1175.5/MW   0.132%     76b 279.4/MW   0.029%     29b  61.7/MW   4.800%   2090b 10132.5/MW  11.258%   4878b 23762.8/MW   4.927%   2160b 10400.1/MW
+  super                  3   0.020%     76b           10.681%   2859b 537.3/MW   0.591%    388b  29.7/MW   0.093%     85b   4.7/MW   0.022%     29b   1.1/MW   4.548%   2114b 228.8/MW   9.289%   4577b 467.3/MW   4.632%   2194b 233.0/MW
+  epic                  12   0.503%    106b           44.753%   6635b  89.0/MW   5.570%    958b  11.1/MW   0.829%    201b   1.6/MW   0.216%     65b   0.4/MW   4.981%    934b   9.9/MW  10.008%   1843b  19.9/MW   5.776%   1127b  11.5/MW
+  legendary             50   2.028%    440b            3.224%    335b   1.6/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   0.000%      0b   0.0/MW   5.742%    597b   2.8/MW  10.991%   1154b   5.4/MW   5.742%    597b   2.8/MW

@@ -182,12 +182,13 @@ class OptimizationSetup:
             }
 
         # ---- base / ante: natural trigger rates per tier from the designer table -------------------------
-        for mode in ("base", "ante"):
+        for mode in ("base", "ante", "super_ante"):
             prob = cfg.tier_trigger_rate[mode]
             # Max Win only through the tiers in base_maxwin_fence_tiers, each at its exact rate; the other
             # tiers' (very rare) Max Win books stay in their tier fence, so every tier mean is exact.
             have = _mw_book_tiers(mode)
-            plan, _ = tier_fences(cfg, prob, cost[mode], mw_tiers=tuple(t for t in cfg.base_maxwin_fence_tiers
+            fenced = getattr(cfg, "base_maxwin_fence_tiers_by_mode", {}).get(mode, cfg.base_maxwin_fence_tiers)
+            plan, _ = tier_fences(cfg, prob, cost[mode], mw_tiers=tuple(t for t in fenced
                                                                          if have is None or t in have))
             conds = _conditions(plan, cost[mode], cap)
             # tier fences before "0": a Bonus that pays 0x (rare) must stay in its tier fence, else the
@@ -195,10 +196,14 @@ class OptimizationSetup:
             conds = {**{k: v for k, v in conds.items() if k.startswith("wincap")},
                      **{k: v for k, v in conds.items() if not k.startswith("wincap")},
                      "0": ConstructConditions(rtp=0, av_win=0, search_conditions=0).return_dict()}
-            # base game proper (line wins, Treasure at stage 0) pays the rest - the designer's "gap"
-            conds["basegame"] = ConstructConditions(hr=cfg.basegame_fence_hr[mode], rtp=0.0).return_dict()
+            # base game proper (line wins, Treasure at stage 0) pays the rest - the designer's "gap"; Super Ante has
+            # no gap (its Bonuses pay all 96.7%): no basegame fence, a spin without a Bonus pays 0
+            last = "freegame"
+            if mode in cfg.basegame_fence_hr:
+                conds["basegame"] = ConstructConditions(hr=cfg.basegame_fence_hr[mode], rtp=0.0).return_dict()
+                last = "basegame"
             opt[mode] = {
-                "conditions": _close(conds, "basegame"),
+                "conditions": _close(conds, last),
                 "scaling": ConstructScaling([]).return_dict(),
                 "parameters": _params([50, 100, 200]),
                 "distribution_bias": ConstructFenceBias(applied_criteria=["basegame"], bias_ranges=[(2.0, 3.0)],

@@ -17,7 +17,7 @@ for p in (SDK, GAME, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-DEFAULT_SIMS = {"base": 20000, "ante": 20000, "feature": 10000, "buy3": 10000, "buy4": 10000, "random_bonus": 10000}
+DEFAULT_SIMS = {"base": 20000, "ante": 20000, "super_ante": 20000, "feature": 10000, "buy3": 10000, "buy4": 10000, "random_bonus": 10000}
 
 if __name__ == "__main__":
     args = sys.argv[1:]
@@ -42,7 +42,9 @@ if __name__ == "__main__":
     OptimizationSetup(config)
     print(json.dumps(plan_summary(config), indent=1, default=str))
     if run_books:
-        create_books(gamestate, config, sims, batch_size=1000, threads=1, compress=True, profiling=False)
+        # BOOK_THREADS=2 halves the time for ~+0.5 GB RAM (mode sims must divide by threads * 1000)
+        threads = int(os.environ.get("BOOK_THREADS", "1"))
+        create_books(gamestate, config, sims, batch_size=1000, threads=threads, compress=True, profiling=False)
     OptimizationSetup(config)  # again: fences can depend on the books just made (e.g. tiers without Max Win books)
     generate_configs(gamestate)  # writes math_config.json (the optimizer's fences) from this run's setup
     if run_opt:

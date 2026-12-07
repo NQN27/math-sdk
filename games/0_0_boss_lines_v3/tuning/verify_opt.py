@@ -2,7 +2,7 @@
 import csv, json, os
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(GAME, "library")
-COST = {"base": 1, "ante": 3, "feature": 500, "buy3": 100, "buy4": 300, "random_bonus": 400}
+COST = {"base": 1, "ante": 3, "super_ante": 25, "feature": 500, "buy3": 100, "buy4": 300, "random_bonus": 400}
 for mode, cost in COST.items():
     f = os.path.join(LIB, "publish_files", f"lookUpTable_{mode}_0.csv")
     if not os.path.exists(f):

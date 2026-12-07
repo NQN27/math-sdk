@@ -1,0 +1,7 @@
+base          RTP 96.699999997931%  (target 96.700000000000%)  Max Win 1 in 2,233,954, 279 books (effective 95.3)
+ante          RTP 96.699999999707%  (target 96.700000000000%)  Max Win 1 in 502,999, 278 books (effective 150.3)
+super_ante    RTP 96.699999999964%  (target 96.700000000000%)  Max Win 1 in 13,302, 306 books (effective 171.3)
+feature       RTP 96.699999999999%  (target 96.700000000000%)  Max Win 1 in 429, 404 books (effective 260.8)
+buy3          RTP 96.699999999999%  (target 96.700000000000%)  Max Win 1 in 23,834, 597 books (effective 256.6)
+buy4          RTP 96.699999999993%  (target 96.700000000000%)  Max Win 1 in 2,938, 703 books (effective 206.0)
+random_bonus  RTP 96.700000000000%  (target 96.700000000000%)  Max Win 1 in 1,124, 694 books (effective 271.0)
