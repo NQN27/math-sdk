@@ -22,6 +22,36 @@ CAP = 25000 * 100  # Max Win payout (x base bet x 100)
 # user 2026-12-07: inside each fence every Max Win book gets the same weight (the fence's Max Win total is kept, so
 # probability and RTP do not move); the player then meets every Max Win book equally often, not a few of them
 SPREAD_MAXWIN = os.environ.get("SPREAD_MAXWIN", "1") == "1"
+# user 2026-12-07 (needs library/book_flags/book_flags_<mode>.json from tuning/book_flags.py; skipped without it):
+# a Max Win through one 25,000x coin / bag takes at most ITEM_MAX of a fence's Max Win weight ("still there, ~30%")
+ITEM_MAX = float(os.environ.get("ITEM_MAX", "0.30"))
+# ... and every Bonus tier has at least NEAR_RATIO near-miss sessions (x30+ multi, or the stage's last boss <= 10% HP
+# when the spins run out) per Max Win session of the tier ("2 to 3 times the Max Win sessions")
+NEAR_RATIO = float(os.environ.get("NEAR_RATIO", "2.5"))
+
+
+def tier_mw_rate():
+    sys.path[:0] = [os.path.dirname(os.path.dirname(GAME)), GAME]
+    from game_config import GameConfig
+    return dict(GameConfig().tier_maxwin_rate)
+
+
+def two_group(books, prob, avg):
+    """{book: weight}: the books paying >= avg and < avg each scaled so the total is prob and the mean avg."""
+    hi = [(b, w, p) for b, w, p in books if p >= avg]
+    lo = [(b, w, p) for b, w, p in books if p < avg]
+    if not lo or not hi:  # all books pay the same (Max Win / 0 fences): only the probability matters
+        k = prob / sum(w for _, w, _ in books)
+        return {b: w * k for b, w, _ in books}
+    wh, sh = sum(w for _, w, _ in hi), sum(w * p for _, w, p in hi)
+    wl, sl = sum(w for _, w, _ in lo), sum(w * p for _, w, p in lo)
+    # a * wh + b * wl = prob ; a * sh + b * sl = prob * avg
+    det = wh * sl - wl * sh
+    a = (prob * sl - wl * prob * avg) / det
+    b = (wh * prob * avg - prob * sh) / det
+    if a <= 0 or b <= 0:
+        raise ValueError(f"no positive scaling (a={a}, b={b})")
+    return {**{bid: w * a for bid, w, _ in hi}, **{bid: w * b for bid, w, _ in lo}}
 
 
 def matches(fence, book_id, payout, recs):
@@ -52,7 +82,11 @@ def fix(mode):
                 break
         else:
             raise SystemExit(f"{mode}: book {bid} matches no fence")
-    new = {}
+    new, report = {}, []
+    fpath = os.path.join(LIB, "book_flags", f"book_flags_{mode}.json")
+    flags = {k: set(v) for k, v in json.load(open(fpath)).items()} if os.path.exists(fpath) else {}
+    flags = flags or {"near": set(), "item": set()}
+    mw_rate = tier_mw_rate()
     fixed = sum(1 / float(f["hr"]) for f in fences if f.get("hr") not in ("x", None))
     for i, f in enumerate(fences):
         books = groups[i]
@@ -60,31 +94,36 @@ def fix(mode):
         prob = 1 / float(f["hr"]) if f.get("hr") not in ("x", None) else 1 - fixed
         rtp = float(f["rtp"])
         avg = rtp * cost * 100 / prob  # target average payout of the fence, in payout units (x100)
-        hi = [(b, w, p) for b, w, p in books if p >= avg]
-        lo = [(b, w, p) for b, w, p in books if p < avg]
-        if not lo or not hi:  # all books pay the same (Max Win / 0 fences): only the probability matters
-            k = prob / sum(w for _, w, _ in books)
-            for bid, w, p in books:
-                new[bid] = w * k
-            continue
-        wh, sh = sum(w for _, w, _ in hi), sum(w * p for _, w, p in hi)
-        wl, sl = sum(w for _, w, _ in lo), sum(w * p for _, w, p in lo)
-        # a * wh + b * wl = prob ; a * sh + b * sl = prob * avg
-        det = wh * sl - wl * sh
-        a = (prob * sl - wl * prob * avg) / det
-        b = (wh * prob * avg - prob * sh) / det
-        if a <= 0 or b <= 0:
-            raise SystemExit(f"{mode} fence {f['name']}: no positive scaling (a={a}, b={b})")
-        for bid, w, p in hi:
-            new[bid] = w * a
-        for bid, w, p in lo:
-            new[bid] = w * b
+        search = f["identity_condition"]["search"]
+        tier = search[0]["value"] if len(search) == 1 and search[0]["name"] == "bonus_tier" else None
+        near = [(b, w, p) for b, w, p in books if b in flags["near"]]
+        want = NEAR_RATIO * mw_rate.get(tier, 0) if tier and flags else 0
+        try:
+            if near and want and sum(w for _, w, _ in near) / sum(w for _, w, _ in books) < want < 1:
+                # the near-miss books first get `want` of the fence; the rest keeps the probability and the mean
+                k = want * prob / sum(w for _, w, _ in near)
+                part = {b: w * k for b, w, _ in near}
+                rest = [x for x in books if x[0] not in part]
+                part.update(two_group(rest, prob * (1 - want), (prob * avg - sum(part[b] * p for b, _, p in near))
+                                      / (prob * (1 - want))))
+                report.append(f"{f['name']}: near-miss {want / mw_rate[tier]:.1f} per Max Win")
+            else:
+                part = two_group(books, prob, avg)
+        except ValueError as e:
+            raise SystemExit(f"{mode} fence {f['name']}: {e}")
+        new.update(part)
     if SPREAD_MAXWIN:
         for books in groups.values():
             mw = [b for b, _, p in books if p >= CAP]
             if len(mw) > 1:
-                each = sum(new[b] for b in mw) / len(mw)
-                new.update({b: each for b in mw})
+                tot_mw = sum(new[b] for b in mw)
+                item = [b for b in mw if b in flags["item"]]
+                other = [b for b in mw if b not in flags["item"]]
+                if item and other and len(item) / len(mw) > ITEM_MAX:  # equal weights would give items more
+                    new.update({b: ITEM_MAX * tot_mw / len(item) for b in item})
+                    new.update({b: (1 - ITEM_MAX) * tot_mw / len(other) for b in other})
+                else:
+                    new.update({b: tot_mw / len(mw) for b in mw})
     tot = sum(new.values())
     ints = {bid: max(1, round(v / tot * TOTAL)) for bid, v in new.items()}
     # designer 2026-12-02: the RTP may sit below the target, never above. Integer rounding can leave it ~1e-12 over:
@@ -113,7 +152,10 @@ def fix(mode):
     mw = [ints[b] for b in ints if pay[b] >= CAP]
     eff = sum(mw) ** 2 / sum(x * x for x in mw) if mw else 0
     print(f"{mode:13s} RTP {float(rtp) * 100:.12f}%  (target {sum(float(f['rtp']) for f in fences) * 100:.12f}%)  "
-          f"Max Win 1 in {W / max(1, sum(mw)):,.0f}, {len(mw)} books (effective {eff:.1f})")
+          f"Max Win 1 in {W / max(1, sum(mw)):,.0f}, {len(mw)} books (effective {eff:.1f})"
+          f"{'' if os.path.exists(fpath) else '  [no book flags]'}")
+    item = sum(ints[b] for b in ints if pay[b] >= CAP and b in flags["item"])
+    print(f"{'':13s} Max Win from one 25,000x item {100 * item / max(1, sum(mw)):.1f}%" + "".join(f"; {r}" for r in report))
 
 
 if __name__ == "__main__":

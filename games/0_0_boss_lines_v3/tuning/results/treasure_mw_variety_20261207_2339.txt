@@ -1,0 +1,54 @@
+
+base: 125 Treasure Max Win books
+   tier                   legendary: 60%, epic: 40%, super: 0%
+   stage                  3: 30%, 2: 29%, 4: 25%, 1: 13%, 5: 3%
+   golden                 Golden: 68%, Clover only: 32%
+   clovers+golden         4: 94%, 3: 6%, 2: 1%
+   magnet                 yes: 97%, no: 3%
+   treasures in session   3: 37%, 2: 30%, 4: 20%, 1: 13%
+   distinct (tier, stage, clover kind, count) combos 22, effective 12.3; top 3: ('legendary', 2, 'G', 4) 15%, ('legendary', 3, 'G', 4) 12%, ('legendary', 1, 'G', 4) 11%
+
+ante: 120 Treasure Max Win books
+   tier                   legendary: 69%, epic: 31%
+   stage                  3: 36%, 2: 36%, 1: 14%, 4: 12%, 5: 2%
+   golden                 Golden: 77%, Clover only: 23%
+   clovers+golden         4: 99%, 3: 1%
+   magnet                 yes: 98%, no: 2%
+   treasures in session   3: 40%, 2: 35%, 1: 15%, 4: 10%
+   distinct (tier, stage, clover kind, count) combos 15, effective 8.8; top 3: ('legendary', 3, 'G', 4) 17%, ('legendary', 2, 'G', 4) 15%, ('epic', 2, 'G', 4) 13%
+
+super_ante: 95 Treasure Max Win books
+   tier                   legendary: 84%, epic: 16%
+   stage                  3: 34%, 1: 24%, 2: 23%, 4: 15%, 5: 5%
+   golden                 Golden: 74%, Clover only: 26%
+   clovers+golden         4: 98%, 2: 2%
+   magnet                 yes: 94%, no: 6%
+   treasures in session   3: 35%, 1: 25%, 2: 22%, 4: 19%
+   distinct (tier, stage, clover kind, count) combos 15, effective 7.9; top 3: ('legendary', 3, 'G', 4) 23%, ('legendary', 1, 'G', 4) 17%, ('legendary', 2, 'G', 4) 14%
+
+feature: 159 Treasure Max Win books
+   tier                   treasureHunt: 100%
+   stage                  None: 100%
+   golden                 Golden: 64%, Clover only: 36%
+   clovers+golden         4: 97%, 3: 3%, 2: 1%
+   magnet                 yes: 93%, no: 7%
+   treasures in session   1: 100%
+   distinct (tier, stage, clover kind, count) combos 5, effective 2.0; top 3: ('treasureHunt', None, 'G', 4) 63%, ('treasureHunt', None, 'C', 4) 34%, ('treasureHunt', None, 'C', 3) 2%
+
+buy4: 204 Treasure Max Win books
+   tier                   super: 47%, legendary: 36%, epic: 18%
+   stage                  4: 30%, endless: 19%, 3: 18%, 2: 13%, 5: 12%, 1: 8%
+   golden                 Clover only: 67%, Golden: 33%
+   clovers+golden         4: 75%, 2: 11%, 1: 10%, 3: 4%, 0: 0%
+   magnet                 yes: 79%, no: 21%
+   treasures in session   4: 60%, 3: 17%, 2: 15%, 1: 8%
+   distinct (tier, stage, clover kind, count) combos 33, effective 12.1; top 3: ('super', 4, 'C', 4) 19%, ('super', 'endless', 'C', 2) 9%, ('super', 5, 'C', 4) 9%
+
+random_bonus: 200 Treasure Max Win books
+   tier                   legendary: 75%, epic: 22%, super: 3%
+   stage                  3: 34%, 2: 25%, 4: 19%, 1: 17%, 5: 4%
+   golden                 Golden: 66%, Clover only: 34%
+   clovers+golden         4: 91%, 3: 6%, 2: 2%, 0: 1%, 1: 1%
+   magnet                 yes: 96%, no: 4%
+   treasures in session   3: 31%, 2: 28%, 4: 24%, 1: 17%
+   distinct (tier, stage, clover kind, count) combos 30, effective 10.2; top 3: ('legendary', 3, 'G', 4) 20%, ('legendary', 1, 'G', 4) 14%, ('legendary', 2, 'G', 4) 12%

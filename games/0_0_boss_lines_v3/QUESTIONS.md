@@ -45,6 +45,7 @@ nguyên. Các cơ chế của v2 không có trong spec (HP người chơi, spin 
 - N3: Star kích hoạt xong **biến thành đồng xu** mang giá trị của nó. Đã đổi code.
 - N5: Treasure đầu Epic dùng xu ≥ 1x, Global thu được **mang vào** các vòng quay Epic.
 - N6: "không xu Đồng trong Epic" áp cho **cả 4 loại**: xu Wild, xu rương, xu Treasure, Star.
+  **Bỏ (user 2026-12-07):** xu Đồng trong Epic (Treasure mở đầu, chặng 1) là chấp nhận được; giữ hiện trạng.
 - N7: Treasure ở base **giữ ô Scatter**; các ô đó sáng sẵn khi vào Bonus.
 - N8: Heroic spin **không có Scatter nào**. N9: 35 dòng **không đổi**.
 - N10: Clover/Golden clover kích hoạt xong **ở lại trên ô**, không kích hoạt lại, không bị lấp. Đã đổi code.

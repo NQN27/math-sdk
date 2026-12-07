@@ -1182,27 +1182,42 @@ class GameConfig(Config):
         self.wild_collect_connected = True
         self.full_lit_tiers = ['epic', 'legendary']
 
-    def maxwin_boost_tables(self, k: float) -> dict:
-        """{tier / "heroic" / "treasure_hunt": {table: weights}} for the "wincapx" books: no 25,000x coin / bag; Treasure Magnet / Clover / Golden
-        Clover, coins >= 100x, chest multi chance, chest multis >= 5x, chest upgrade chance and Wild multis >= 3x
-        all x k (tuning: x4 reaches the cap in 1 of 3 Legendary / 17 Epic / 105 Super / 2,000 Normal sessions,
-        1 of 182 Heroic / 4 Treasure hunt spins)."""
+    # What each boost profile raises (user 2026-12-07: the boosted Max Win books should not all look alike):
+    # Treasure kinds raised x k, coins >= 100x x k, chest multi chance / multis >= 5x / upgrade chance x k,
+    # Wild multis >= 3x x k. "all" = the first boost (x4 everything).
+    MAXWIN_BOOST_PROFILES = {
+        "all": {"kinds": ("magnet", "clover", "golden"), "coins": True, "chest": True, "wild": True},
+        "clover": {"kinds": ("clover",)},
+        "golden": {"kinds": ("golden",)},
+        "magnet": {"kinds": ("magnet",), "coins": True},
+        "coins": {"coins": True},
+        "chest": {"chest": True},
+        "wild": {"wild": True},
+    }
+
+    def maxwin_boost_tables(self, k: float, profile: str = "all") -> dict:
+        """{tier / "heroic" / "treasure_hunt": {table: weights}} for the boosted Max Win books: never a 25,000x coin /
+        bag; what MAXWIN_BOOST_PROFILES[profile] lists x k (only values that exist in normal play). Profile "all" x4
+        reaches the cap in 1 of 3 Legendary / 17 Epic / 105 Super / 2,000 Normal sessions, 1 of 182 Heroic / 4
+        Treasure hunt spins."""
+        prof = self.MAXWIN_BOOST_PROFILES[profile]
+        kinds = prof.get("kinds", ())
         out = {}
         for tier in ("bonus", "super", "epic", "legendary", "heroic", "treasure_hunt"):
             tw = self.tier_weights.get(tier, {})
             get = lambda name: tw[name] if tw.get(name) is not None else getattr(self, name)
             t = out[tier] = {}
-            t["treasure_kind_weights"] = {x: w * (k if x in ("magnet", "clover", "golden") else 1)
-                                          for x, w in get("treasure_kind_weights").items()}
-            t["coin_value_weights"] = {v: (0 if v >= self.wincap else w * (k if v >= 100 else 1))
+            t["treasure_kind_weights"] = {x: w * (k if x in kinds else 1) for x, w in get("treasure_kind_weights").items()}
+            t["coin_value_weights"] = {v: (0 if v >= self.wincap else w * (k if v >= 100 and prof.get("coins") else 1))
                                        for v, w in get("coin_value_weights").items()}
             t["chest_tier_bags"] = {c: {v: (0 if float(v) >= self.wincap else w) for v, w in b.items()}
                                     for c, b in get("chest_tier_bags").items()}
-            if get("chest_gift_multi_chance"):
-                t["chest_gift_multi_chance"] = {c: min(1.0, p * k) for c, p in get("chest_gift_multi_chance").items()}
-            t["chest_multi_weights"] = {v: w * (k if v >= 5 else 1) for v, w in get("chest_multi_weights").items()}
-            t["chest_open_upgrade_chance"] = {c: min(0.9, p * k) for c, p in get("chest_open_upgrade_chance").items()}
-            if get("wild_multi_weights"):
+            if prof.get("chest"):
+                if get("chest_gift_multi_chance"):
+                    t["chest_gift_multi_chance"] = {c: min(1.0, p * k) for c, p in get("chest_gift_multi_chance").items()}
+                t["chest_multi_weights"] = {v: w * (k if v >= 5 else 1) for v, w in get("chest_multi_weights").items()}
+                t["chest_open_upgrade_chance"] = {c: min(0.9, p * k) for c, p in get("chest_open_upgrade_chance").items()}
+            if prof.get("wild") and get("wild_multi_weights"):
                 t["wild_multi_weights"] = {v: w * (k if v >= 3 else 1) for v, w in get("wild_multi_weights").items()}
         return out
 
@@ -1214,7 +1229,11 @@ class GameConfig(Config):
         self.force_wincap_natural = True
         self.force_wincap_boost = self.maxwin_boost_tables(4)
         epic_leg = {5: 50, 6: 50}
-        self.wincap_boost_books = {"base": (0.001, {5: 1}), "ante": (0.001, {5: 1}), "super_ante": (0.001, epic_leg),
+        # user 2026-12-07: base / ante Legendary Max Win at its exact rate too (it drifted to 0.12% / 0.24% of
+        # Legendary sessions without its own fence)
+        self.base_maxwin_fence_tiers_by_mode = {**self.base_maxwin_fence_tiers_by_mode,
+                                                "base": ("epic", "legendary"), "ante": ("epic", "legendary")}
+        self.wincap_boost_books = {"base": (0.001, {5: 50, 6: 50}), "ante": (0.001, {5: 50, 6: 50}), "super_ante": (0.001, epic_leg),
                                    "feature": (0.001, None),
                                    # only tiers with their own Max Win fence (buy3: Normal only)
                                    "buy3": (0.001, {3: 1}), "buy4": (0.001, {4: 40, 5: 30, 6: 30}),

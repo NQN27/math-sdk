@@ -1,0 +1,5 @@
+super_ante    near   3156  item  195
+feature       near    126  item  161
+buy3          near   6010  item  366
+buy4          near   6345  item  453
+random_bonus  near   6078  item  452
