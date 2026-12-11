@@ -1,0 +1,40 @@
+{
+ "mode": "ante",
+ "n": 200000,
+ "tag": "natA_final",
+ "overrides": {},
+ "mean_base_win": 0.5500860000000056,
+ "median": 0.0,
+ "mean_base_win_no_trigger": 0.543833357016713,
+ "hit_rate": 0.221875,
+ "sd": 2.061910471529741,
+ "p": {
+  "50": 0.0,
+  "90": 1.5,
+  "99": 9.1,
+  "99.9": 20.7,
+  "99.99": 47.2
+ },
+ "treasure_rate": 0.0009,
+ "stage0_clear_rate": 0.00093,
+ "trigger_rate": {
+  "bonus": 0.01349,
+  "super": 0.00126,
+  "epic": 2.5e-05
+ },
+ "trigger_any": 0.014775000000000002,
+ "trigger_1_in": 67.6818950930626,
+ "tier_mix_of_triggers": {
+  "bonus": 0.9130287648054145,
+  "super": 0.08527918781725888,
+  "epic": 0.001692047377326565
+ },
+ "maxwin_count": 0,
+ "source_mean": {
+  "lines": 0.3265079999999882,
+  "wildcoin": 0.0,
+  "chest": 0.0,
+  "treasure": 0.22357800000000022
+ },
+ "seconds": 80.7
+}

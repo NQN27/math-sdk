@@ -1,0 +1,8 @@
+mode           flagged >20% cur   tilt   median |dev| cur   tilt   worst cur   tilt
+ante                        139      9              48.5%   2.0%   x    3.17 x 1.11
+base                        143     10              55.0%   1.0%   x    2.80 x 1.10
+buy3                         76      1              54.5%   2.0%   x    1.98 x 1.21
+buy4                         65      0              27.0%   1.0%   x    1.39 x 1.07
+feature                      32      0              45.5%   1.0%   x    1.77 x 1.03
+random_bonus                114      0              32.0%   1.0%   x    1.58 x 1.07
+super_ante                   77      0              51.0%   0.0%   x    2.02 x 1.05

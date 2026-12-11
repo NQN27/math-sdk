@@ -1,0 +1,26 @@
+index.json: {"modes": [{"name": "base", "cost": 1.0, "events": "books_base.jsonl.zst", "weights": "lookUpTable_base_0.csv"}, {"name": "ante", "cost": 3.0, "events": "books_ante.jsonl.zst", "weights": "lookUpTable_ante_0.csv"}, {"name": "super_ante", "cost": 25.0, "events": "books_super_ante.jsonl.zst", "weights
+
+== base (cost 1.0)
+  books 504,000  RTP 96.6999999980%  hit 24.05%  Max Win 1 in 1,161,446  sd/cost 42.2
+
+== ante (cost 3.0)
+  books 400,000  RTP 96.6999999998%  hit 23.93%  Max Win 1 in 254,926  sd/cost 31.9
+
+== super_ante (cost 25.0)
+  books 102,000  RTP 96.7000000000%  hit 3.64%  Max Win 1 in 13,309  sd/cost 14.3
+
+== feature (cost 500.0)
+  books 102,000  RTP 96.7000000000%  hit 82.50%  Max Win 1 in 429  sd/cost 3.3
+
+== buy3 (cost 100.0)
+  books 102,000  RTP 96.7000000000%  hit 99.83%  Max Win 1 in 23,724  sd/cost 3.8
+
+== buy4 (cost 300.0)
+  books 102,000  RTP 96.7000000000%  hit 99.96%  Max Win 1 in 2,938  sd/cost 3.4
+
+== random_bonus (cost 400.0)
+  books 102,000  RTP 96.7000000000%  hit 99.90%  Max Win 1 in 1,124  sd/cost 3.2
+
+RTP spread between modes 0.000000%
+
+0 problems, 0 warnings

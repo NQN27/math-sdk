@@ -1,0 +1,20 @@
+base: 0 of 504,000 lookup rows not a multiple of 0.1x
+base          cost     1 rtp 0.967000 std/cost   42.16 cvar    466.6 cvar_abs     466.6 etl40 0.471 etl10k 0.041 sum 0.512 abs      0.5 p5k 1.03e-05 p10k 2.31e-06 p25k 8.61e-07 top 25000
+ante: 0 of 400,000 lookup rows not a multiple of 0.1x
+ante          cost     3 rtp 0.967000 std/cost   31.90 cvar    600.1 cvar_abs    1800.2 etl40 0.716 etl10k 0.082 sum 0.798 abs      2.4 p5k 4.79e-05 p10k 1.42e-05 p25k 3.92e-06 top 25000
+super_ante: 0 of 102,000 lookup rows not a multiple of 0.1x
+super_ante    cost    25 rtp 0.967000 std/cost   14.31 cvar    318.3 cvar_abs    7956.9 etl40 0.822 etl10k 0.124 sum 0.946 abs     23.7 p5k 6.84e-04 p10k 1.63e-04 p25k 7.51e-05 top 25000
+feature: 0 of 102,000 lookup rows not a multiple of 0.1x
+feature       cost   500 rtp 0.967000 std/cost    3.30 cvar     50.0 cvar_abs   25000.0 etl40 0.136 etl10k 0.212 sum 0.349 abs    174.3 p5k 1.25e-02 p10k 5.63e-03 p25k 2.33e-03 top 25000
+buy3: 0 of 102,000 lookup rows not a multiple of 0.1x
+buy3          cost   100 rtp 0.967000 std/cost    3.80 cvar     85.9 cvar_abs    8590.0 etl40 0.091 etl10k 0.038 sum 0.129 abs     12.9 p5k 8.22e-04 p10k 2.30e-04 p25k 4.22e-05 top 25000
+buy4: 0 of 102,000 lookup rows not a multiple of 0.1x
+buy4          cost   300 rtp 0.967000 std/cost    3.38 cvar     68.0 cvar_abs   20410.5 etl40 0.079 etl10k 0.103 sum 0.182 abs     54.7 p5k 6.89e-03 p10k 1.90e-03 p25k 3.40e-04 top 25000
+random_bonus: 0 of 102,000 lookup rows not a multiple of 0.1x
+random_bonus  cost   400 rtp 0.967000 std/cost    3.19 cvar     61.8 cvar_abs   24718.6 etl40 0.076 etl10k 0.115 sum 0.191 abs     76.3 p5k 9.45e-03 p10k 2.59e-03 p25k 8.90e-04 top 25000
+
+SUBMISSION: no submission issues
+
+Risk checks: 6 of 6 pass
+Max base bet: up to $1,000.00. Studio gives the highest bet template at or below this.
+

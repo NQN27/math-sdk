@@ -1,0 +1,50 @@
+mode           flagged >20% cur   tilt   median |dev| cur   tilt   worst cur   tilt
+ante                        139     19              36.0%   1.0%   x    2.08 x 1.07
+base                        159      2              48.0%   1.0%   x    1.80 x 1.05
+buy3                         76      1              53.5%   2.0%   x    1.86 x 1.21
+buy4                         70      0              27.0%   1.0%   x    1.40 x 1.07
+feature                      55     14              36.0%   1.0%   x    2.05 x 1.02
+random_bonus                131      0              38.0%   1.0%   x    1.72 x 1.07
+super_ante                  127      0              45.0%   0.0%   x    1.89 x 1.11
+
+largest current shifts (live/sim) and the tilt value:
+  ante         super          chest bag 15.0                           cur x  2.08  tilt x  1.01
+  feature      heroic         wild collect x5                          cur x  2.05  tilt x  1.01
+  ante         super          chestUpgradedTo=purple@super             cur x  2.04  tilt x  1.02
+  ante         super          chest=blue@super                         cur x  2.01  tilt x  1.02
+  ante         super          chest bag 8.0                            cur x  1.96  tilt x  1.01
+  base         bonus          chest=purple@bonus                       cur x  0.06  tilt x  1.03
+  ante         super          transform cells=3@super                  cur x  1.93  tilt x  1.01
+  ante         super          wildEvent=power/destroy@super            cur x  1.93  tilt x  1.01
+  ante         super          chest bag 10.0                           cur x  1.92  tilt x  1.01
+  ante         super          chest bag 5.0                            cur x  1.90  tilt x  1.01
+  super_ante   super          chest=red@super                          cur x  0.11  tilt x  1.01
+  super_ante   super          chest bag 15.0                           cur x  1.89  tilt x  1.00
+  ante         super          chest bag 12.0                           cur x  1.88  tilt x  1.01
+  buy3         super          chest=red@super                          cur x  0.13  tilt x  1.20
+  buy3         super          chest bag 15.0                           cur x  1.86  tilt x  1.02
+  super_ante   super          chestUpgradedTo=purple@super             cur x  1.85  tilt x  1.00
+  buy3         super          chest=blue@super                         cur x  1.85  tilt x  1.02
+  base         base           chest bag 3.0                            cur x  0.15  tilt x  0.94
+  super_ante   super          chest=blue@super                         cur x  1.84  tilt x  1.00
+  base         base           chest bag 2.0                            cur x  0.16  tilt x  0.95
+  base         base           chest bag 5.0                            cur x  0.16  tilt x  0.93
+  ante         base           chest bag 2.0                            cur x  0.16  tilt x  0.89
+  buy3         super          chest bag 10.0                           cur x  1.83  tilt x  1.02
+  ante         base           chest bag 3.0                            cur x  0.17  tilt x  0.87
+  ante         base           chest bag 4.0                            cur x  0.19  tilt x  0.85
+  ante         super          power=destroy@super                      cur x  1.81  tilt x  1.01
+  base         bonus          wildEvent=power/destroy@bonus            cur x  1.80  tilt x  1.00
+  base         super          chest=blue@super                         cur x  1.80  tilt x  1.01
+  base         super          wildEvent=power/shuffle@super            cur x  1.80  tilt x  1.01
+  feature      heroic         wild collect x3                          cur x  1.80  tilt x  1.00
+  base         base           chest bag 4.0                            cur x  0.21  tilt x  0.93
+  ante         base           chest bag 5.0                            cur x  0.21  tilt x  0.82
+  ante         super          transform cells=4@super                  cur x  1.79  tilt x  1.01
+  super_ante   super          chest bag 8.0                            cur x  1.79  tilt x  1.00
+  base         super          chest bag 10.0                           cur x  1.78  tilt x  1.01
+  base         base           chestUpgradedTo=purple@base              cur x  1.77  tilt x  0.74
+  super_ante   super          chest bag 5.0                            cur x  1.77  tilt x  1.00
+  buy3         super          chest bag 5.0                            cur x  1.77  tilt x  1.02
+  base         base           gift=bag@base                            cur x  0.24  tilt x  0.95
+  base         base           chest=green@base                         cur x  0.24  tilt x  0.95

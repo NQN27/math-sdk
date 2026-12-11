@@ -25,6 +25,9 @@ class GameState(GameStateOverride):
         self.reset_seed(sim)
         self.floor_rerolls = 0  # Bonus re-runs under bonus_min_total_win (reject mode) for this book
         self.repeat = True
+        # boosted Max Win book: one boost profile per tier key, drawn once and kept through the re-simulations
+        profs = self.config.wincap_boost_profiles if self.get_current_distribution_conditions().get("wincap_boost") else {}
+        self.boost_pick = {k: get_random_outcome({p: w for p, (_, w) in v.items()}) for k, v in profs.items()}
         while self.repeat:
             self.reset_book()
             cond = self.get_current_distribution_conditions()

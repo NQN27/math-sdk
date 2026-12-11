@@ -564,7 +564,8 @@ class GameExecutables(GameCalculations):
         config.tier_weights; key "heroic" = the Heroic feature spin."""
         key = self.bonus_tier if self.in_bonus else ("treasure_hunt" if self.treasure_hunt else ("heroic" if self.heroic else None))
         if getattr(self, "wincap_boost", False) and key:  # "wincapx" Max Win book: boosted odds (normal values)
-            table = self.config.force_wincap_boost.get(key, {}).get(name)
+            prof = getattr(self, "boost_pick", {}).get(key, "all")
+            table = self.config.force_wincap_boost.get(key, {}).get(prof, {}).get(name)
             if table is not None:
                 return table
         table = self.config.tier_weights.get(key, {}).get(name) if key else None

@@ -6,6 +6,13 @@ fence, in math_config.json order, like the optimizer) are split into those payin
 and those paying less; the two groups are scaled so the fence gets exactly its probability (1 / hr) and its RTP.
 Every tier / feature mean and Max Win rate then holds exactly, and the mode RTP is the sum of the fence RTPs (96.7%).
 Weights stay integers (total 2^50); the rounding residue (< 1e-12) is printed. The originals are kept as *_0.opt.csv.
+
+TILT=1 (user 2026-12-09; default since the user chose min-tilt on 2026-12-11, TILT=0 gives the old method): each fence keeps the Max Win weight found above, so Max Win rates and
+shares do not move; its other books start from equal weights (natural play: every book as likely as the simulation made
+it) and are tilted by exp(lam * payout), the smallest change (in relative entropy) that gives the fence its probability
+and mean; items keep close to their natural frequencies. Near-miss books are only scaled up when the tilt alone gives
+them less than NEAR_RATIO x the tier Max Win rate (never pulled down to it).
+EXACT_OUT=<dir>: write the lookups there instead of over library/publish_files (the *_0.opt.csv originals are read).
 """
 import csv
 import json
@@ -27,7 +34,11 @@ SPREAD_MAXWIN = os.environ.get("SPREAD_MAXWIN", "1") == "1"
 ITEM_MAX = float(os.environ.get("ITEM_MAX", "0.30"))
 # ... and every Bonus tier has at least NEAR_RATIO near-miss sessions (x30+ multi, or the stage's last boss <= 10% HP
 # when the spins run out) per Max Win session of the tier ("2 to 3 times the Max Win sessions")
+# buy4 uses 3.3 so its Legendary near-miss keeps a margin over 2.5 (natA run, 2026-12-10); NEAR_RATIO env overrides all modes
+NEAR_RATIO_MODE = {"buy4": 3.3}
 NEAR_RATIO = float(os.environ.get("NEAR_RATIO", "2.5"))
+TILT = os.environ.get("TILT", "1") == "1"
+OUT = os.environ.get("EXACT_OUT")
 
 
 def tier_mw_rate():
@@ -54,6 +65,34 @@ def two_group(books, prob, avg):
     return {**{bid: w * a for bid, w, _ in hi}, **{bid: w * b for bid, w, _ in lo}}
 
 
+def tilt(books, prob, avg):
+    """{book: weight}: equal weights tilted by exp(lam * payout) so the total is prob and the mean avg."""
+    import numpy as np
+    p = np.array([x[2] for x in books], float)
+    if p.min() == p.max():  # every book pays the same: only a mean equal to that payout can be reached
+        if abs(p[0] - avg) > 1e-9 * max(1.0, avg):
+            raise ValueError(f"mean {avg / 100:g}x but every book pays {p[0] / 100:g}x")
+        return {b: prob / len(books) for b, _, _ in books}
+    if not p.min() < avg < p.max():
+        raise ValueError(f"mean {avg / 100:g}x outside the books' payouts")
+    span = p.max() - p.min()
+
+    def shape(lam):  # exponent <= 0 on every book: no overflow
+        e = np.exp(lam * ((p - p.max()) if lam > 0 else (p - p.min())) / span)
+        return e, (e * p).sum() / e.sum()
+
+    lo, hi = -1.0, 1.0
+    while shape(lo)[1] > avg:
+        lo *= 2
+    while shape(hi)[1] < avg:
+        hi *= 2
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if shape(mid)[1] < avg else (lo, mid)
+    e = shape((lo + hi) / 2)[0]
+    return {b: float(x) for (b, _, _), x in zip(books, e / e.sum() * prob)}
+
+
 def matches(fence, book_id, payout, recs):
     cond = fence["identity_condition"]
     lo, hi = cond.get("win_range_start", -1), cond.get("win_range_end", -1)
@@ -65,10 +104,13 @@ def matches(fence, book_id, payout, recs):
 
 
 def fix(mode):
+    near_ratio = NEAR_RATIO if "NEAR_RATIO" in os.environ else NEAR_RATIO_MODE.get(mode, NEAR_RATIO)
     pub = os.path.join(LIB, "publish_files", f"lookUpTable_{mode}_0.csv")
     orig = pub.replace("_0.csv", "_0.opt.csv")
     # a newer lookup = a new optimizer run: keep it as the original (orig is touched after each fix below)
-    if not os.path.exists(orig) or os.path.getmtime(pub) > os.path.getmtime(orig) + 1:
+    if OUT:
+        pub = os.path.join(OUT, f"lookUpTable_{mode}_0.csv")
+    elif not os.path.exists(orig) or os.path.getmtime(pub) > os.path.getmtime(orig) + 1:
         shutil.copy(pub, orig)
     rows = [(int(r[0]), int(r[1]), int(r[2])) for r in csv.reader(open(orig))]
     fences = {f["bet_mode"]: f["fences"] for f in json.load(open(os.path.join(LIB, "configs", "math_config.json")))["fences"]}[mode]
@@ -97,7 +139,7 @@ def fix(mode):
         search = f["identity_condition"]["search"]
         tier = search[0]["value"] if len(search) == 1 and search[0]["name"] == "bonus_tier" else None
         near = [(b, w, p) for b, w, p in books if b in flags["near"]]
-        want = NEAR_RATIO * mw_rate.get(tier, 0) if tier and flags else 0
+        want = near_ratio * mw_rate.get(tier, 0) if tier and flags else 0
         try:
             if near and want and sum(w for _, w, _ in near) / sum(w for _, w, _ in books) < want < 1:
                 # the near-miss books first get `want` of the fence; the rest keeps the probability and the mean
@@ -106,11 +148,41 @@ def fix(mode):
                 rest = [x for x in books if x[0] not in part]
                 part.update(two_group(rest, prob * (1 - want), (prob * avg - sum(part[b] * p for b, _, p in near))
                                       / (prob * (1 - want))))
-                report.append(f"{f['name']}: near-miss {want / mw_rate[tier]:.1f} per Max Win")
+                if not TILT:
+                    report.append(f"{f['name']}: near-miss {want / mw_rate[tier]:.1f} per Max Win")
             else:
                 part = two_group(books, prob, avg)
         except ValueError as e:
             raise SystemExit(f"{mode} fence {f['name']}: {e}")
+        if TILT:  # Max Win books keep their total weight; the rest is tilted from equal weights, and the near-miss
+            # books are only scaled up when the tilt alone gives them less than `want` (never pulled down to it)
+            keep = {b for b, _, p in books if p >= CAP}
+            pay = {b: p for b, _, p in books}
+            m = sum(part[b] for b in keep)
+            ks = sum(part[b] * pay[b] for b in keep)
+            rest = [(b, 1, p) for b, _, p in books if b not in keep]
+            if rest and m < prob:
+                try:
+                    t = tilt(rest, prob - m, (prob * avg - ks) / (prob - m))
+                    nb = [b for b, _, _ in near if b not in keep]
+                    nmass = sum(t[b] for b in nb)
+                    if nb and want and nmass < want * prob < prob - m:
+                        # equal weights when the tilt left them ~0 (exp underflow), else keep the tilt's shape
+                        fixed_near = ({b: t[b] * want * prob / nmass for b in nb} if nmass > 0
+                                      else {b: want * prob / len(nb) for b in nb})
+                        rest2 = [x for x in rest if x[0] not in fixed_near]
+                        left = prob - m - want * prob
+                        s2 = ks + sum(v * pay[b] for b, v in fixed_near.items())
+                        try:
+                            t = {**fixed_near, **tilt(rest2, left, (prob * avg - s2) / left)}
+                        except ValueError as e:
+                            raise SystemExit(f"{mode} fence {f['name']}: near-miss top-up to {near_ratio} x the tier "
+                                             f"Max Win rate leaves no reachable mean ({e})")
+                        report.append(f"{f['name']}: tilt near-miss {nmass / prob / mw_rate[tier]:.2f} -> {near_ratio} "
+                                      f"x the tier Max Win rate")
+                    part.update(t)
+                except ValueError as e:
+                    raise SystemExit(f"{mode} fence {f['name']} (tilt): {e}")
         new.update(part)
     if SPREAD_MAXWIN:
         for books in groups.values():
@@ -145,7 +217,8 @@ def fix(mode):
     with open(pub, "w", newline="") as fh:
         for bid, _, p in rows:
             fh.write(f"{bid},{ints[bid]},{p}\n")
-    os.utime(orig)  # orig newer than the fixed file: a re-run fixes from orig again
+    if not OUT:
+        os.utime(orig)  # orig newer than the fixed file: a re-run fixes from orig again
     W = sum(ints.values())
     pay = {bid: p for bid, _, p in rows}
     rtp = Fraction(sum(ints[b] * pay[b] for b in ints), W * 100 * cost)

@@ -56,18 +56,17 @@ def test_paytable_and_damage_match(cfg):
         if row[5]["text"]:
             damage = float(row[5]["text"])
         assert cfg.symbol_damage[name] == damage, name  # merged cells carry down
-        for kind, cell in zip((3, 4, 5, 6), row[1:5]):
-            if cell["text"] in ("-", ""):
-                assert (kind, name) not in cfg.paytable
-            else:
-                assert cfg.paytable[(kind, name)] == pytest.approx(float(cell["text"]))
+        # the paytable in this table was replaced by Paytable_2026-12-08.md (test_paytable_matches_designer)
 
 
 MD = os.path.join(os.path.dirname(os.path.dirname(__file__)), "Proposal_KichBan1_2026-10-06.md")
 
 
-def _md_table(header_start):
-    lines = open(MD, encoding="utf-8").read().splitlines()
+PAYTABLE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "Paytable_2026-12-08.md")
+
+
+def _md_table(header_start, path=MD):
+    lines = open(path, encoding="utf-8").read().splitlines()
     i = next(k for k, ln in enumerate(lines) if ln.startswith(header_start))
     rows = []
     for ln in lines[i + 2:]:
@@ -90,8 +89,10 @@ def test_stage_table_matches_kichban1(cfg):
         assert cfg.stage_min_coin[stage] == float(row[4].rstrip("x"))
 
 
-def test_paytable_matches_kichban1(cfg):
-    rows = _md_table("| Biểu tượng |")
+def test_paytable_matches_designer(cfg):
+    """Designer 2026-12-08: replaces the Kich ban 1 / docx paytable (0.05x steps) with multiples of 0.1x."""
+    rows = _md_table("| Biểu tượng |", PAYTABLE)
+    assert len(rows) == 10
     for row in rows:
         name = {"Wild": "W"}.get(row[0], row[0])
         for kind, cell in zip((3, 4, 5, 6), row[1:5]):

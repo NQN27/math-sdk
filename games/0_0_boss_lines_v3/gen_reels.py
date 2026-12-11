@@ -37,6 +37,10 @@ ARROW_BOOST_COLS = {3: 1.4, 4: 1.4, 5: 1.4}
 REEL_SPECS = {  # accepted 2026-11-11: Normal LH8 (BON_S*), Super SP17 (SUPX_*), Epic EP34 (EPX_*); older f17 reels kept
     "BR0": dict(removed=0, wild=1.3, sc=0.9, weapon=0.3, weapon_per_reel=True, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),  # BS15 (2026-11-30)
     "ANTE": dict(removed=0, wild=1.7, sc=2.0, weapon=0.45, weapon_per_reel=True, shape={'L1': 50, 'L2': 48, 'L3': 46, 'L4': 44, 'H1': 22, 'H2': 17, 'H3': 12, 'H4': 8, 'H5': 5}),  # BS16 (2026-11-30)
+    # option A (user 2026-12-10): base / ante spins get their own reels, tuned so natural play sits near the optimizer
+    # fences; BR0 stays for Treasure hunt and the buy modes' trigger boards, ANTE for Super Ante
+    "BR0N": dict(removed=0, wild=0.3, sc=1.0, col_sc={'0': 1.34, '2': 1.34, '4': 1.34}, weapon=0.1, weapon_per_reel=True, shape={'L1': 46, 'L2': 44, 'L3': 42, 'L4': 40, 'H1': 30, 'H2': 26, 'H3': 22, 'H4': 18, 'H5': 14}, groups=[['L1', 'L4', 'H2'], ['L2', 'H3', 'H5'], ['L3', 'H1', 'H4']], seg=6),  # natA r2
+    "ANTEN": dict(removed=0, wild=0.3, sc=1.67, col_sc={'1': 2.0, '4': 2.0}, weapon=0.1, weapon_per_reel=True, shape={'L1': 46, 'L2': 44, 'L3': 42, 'L4': 40, 'H1': 30, 'H2': 26, 'H3': 22, 'H4': 18, 'H5': 14}, groups=[['L1', 'L4', 'H2'], ['L2', 'H3', 'H5'], ['L3', 'H1', 'H4']], seg=6),  # natA e5
     "HERO": dict(removed=4, wild=0.8, sc=0.0, weapon=0.3, weapon_per_reel=True),  # Heroic HR30 (2026-11-19) + weapons
     "BON_S1": dict(removed=0, wild=1.7, sc=0.34, weapon=1.9, shape={'L1': 40, 'L2': 40, 'L3': 40, 'L4': 40, 'H1': 24, 'H2': 23, 'H3': 21, 'H4': 19, 'H5': 16}, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}, weapon_adjust={'0': {'BM': -1, 'SW': -1}, '1': {'BM': -1, 'SW': -1}, '2': {'BM': -1, 'SW': -1}, '3': {'BM': -1}, '4': {'BM': -1}, '5': {'BM': -1}}),
     "BON_S2": dict(removed=1, wild=1.8, sc=0.34, weapon=3.3, arrow_boost={'3': 1.5, '4': 1.5, '5': 1.5}, weapon_adjust={'0': {'LT': -1}, '1': {'LT': -1}, '2': {'LT': -1}, '3': {'LT': -1}, '4': {'LT': -1}, '5': {'LT': -1}}),
@@ -128,8 +132,9 @@ def build_column(name, col, spec):
     rng = random.Random(seed_for(name, col))
     n = N_ROWS_STRIP
     counts = {}
-    if spec["sc"] > 0:
-        counts["SC"] = max(1, round(spec["sc"] / 100 * n))
+    sc = spec.get("col_sc", {}).get(str(col), spec["sc"])  # per-column Scatter % (option A tuning, 2026-12-10)
+    if sc > 0:
+        counts["SC"] = max(1, round(sc / 100 * n))
     if spec.get("weapon_per_reel"):
         counts.update(reel_weapons(name, spec)[col])
     total_w = 0 if spec.get("weapon_per_reel") else round(spec["weapon"] / 100 * n)

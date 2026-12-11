@@ -10,7 +10,16 @@ that points to its question number in QUESTIONS.md ("Q<n>").
 import os
 from src.config.config import Config
 from src.config.distributions import Distribution
-from src.config.betmode import BetMode
+from src.config.betmode import BetMode as _SdkBetMode
+
+
+class BetMode(_SdkBetMode):
+    """The SDK locks a mode's force keys (a tuple) after every batch of books, so a force key that first shows up in a
+    later batch (a rare record, e.g. a boosted feature Max Win, 2026-12-08) crashed that worker and lost its batch.
+    Accept new keys after the lock."""
+
+    def add_force_key(self, force_key):
+        self._force_keys = list(self._force_keys) + [str(force_key)]
 
 ENDLESS = 6  # internal stage number of the Endless stage
 
@@ -110,11 +119,12 @@ class GameConfig(Config):
         }
         self.max_scatters_on_board = 5  # max 1 per column, column 6 blocked if 1-5 all have one
 
-        # ---- Paytable (fixed by the proposal - section 7: do not edit) --------
+        # ---- Paytable (designer 2026-12-08, Paytable_2026-12-08.md: every pay a multiple of 0.1x, as Stake's
+        # verification requires; replaces the proposal's 0.05x steps - section 7: do not edit) --------
         pays = {
-            "L1": (0.1, 0.3, 1, 2), "L2": (0.15, 0.45, 1.5, 3), "L3": (0.2, 0.6, 2, 4),
-            "L4": (0.25, 0.75, 2.5, 5), "H1": (0.5, 1.25, 3.75, 7.5), "H2": (0.75, 1.75, 5, 10),
-            "H3": (1, 2.25, 6.25, 12.5), "H4": (1.5, 3, 7.5, 15), "H5": (2, 4, 10, 20),
+            "L1": (0.1, 0.3, 1, 2), "L2": (0.1, 0.4, 1.5, 3), "L3": (0.2, 0.8, 2, 4),
+            "L4": (0.3, 1, 2.5, 5), "H1": (0.5, 1.5, 3.5, 7.5), "H2": (0.8, 2, 5, 10),
+            "H3": (1, 2.5, 6, 12), "H4": (1.5, 3, 7.5, 15), "H5": (2, 4, 10, 20),
         }
         self.paytable = {(k, s): v for s, vals in pays.items() for k, v in zip((3, 4, 5, 6), vals)}
         self.paytable[(6, "W")] = 25
@@ -524,7 +534,9 @@ class GameConfig(Config):
         # exist in normal play, raised) and are re-simulated until they reach the cap. {mode: (quota, scatter mix)};
         # {} = off. force_wincap_boost: {tier: {table: weights}}, built by maxwin_boost_tables().
         self.wincap_boost_books = {}
-        self.force_wincap_boost = {}
+        self.base_book_plan = {}  # base / ante book counts per kind (designer_maxwin_2026_12_07)
+        self.force_wincap_boost = {}  # {tier key: {profile: {table: weights}}}
+        self.wincap_boost_profiles = {}
         self.wincap_boost_criteria = {}
         # Buy modes: the gap between cost x RTP and the tier mix pays as extra Max Win books (designer 2026-11-26)
         # instead of a shifted Epic share plus a per-book extra (2026-10-19).
@@ -890,7 +902,7 @@ class GameConfig(Config):
         self.lit_reset_after_treasure_tiers = ['bonus']
 
         # ---- Reels ------------------------------------------------------------------
-        reel_files = ["BR0", "ANTE", "HERO", "BON_S1", "BON_S2", "BON_S3", "BON_S4", "BON_S5", "BON_E",
+        reel_files = ["BR0", "ANTE", "BR0N", "ANTEN", "HERO", "BON_S1", "BON_S2", "BON_S3", "BON_S4", "BON_S5", "BON_E",
                       "SUP_S2", "SUP_S3", "SUP_S4", "SUP_S5", "SUP_E", "EPI_S3", "EPI_S4", "EPI_S5", "EPI_E",
                       "SUPX_S1", "SUPX_S2", "SUPX_S3", "SUPX_S4", "SUPX_S5", "SUPX_E", "EPX_S1", "EPX_S2", "EPX_S3", "EPX_S4", "EPX_S5", "EPX_E",
                       "LEG_1", "LEG_2", "LEG_3", "LEG_4", "LEG_5", "LEG_6", "TH"]
@@ -942,19 +954,24 @@ class GameConfig(Config):
         # tier fences, which then set the real trigger rates (tier_trigger_rate). Not a game rule.
         self.base_book_scatter_mix = getattr(self, "base_book_scatter_mix", None) or {3: 60, 4: 25, 5: 15}
         self.bet_modes = []
-        for name, cost, reel in (("base", 1.0, "BR0"), ("ante", 3.0, "ANTE")):
+        # option A (user 2026-12-10): base / ante spins use BR0N / ANTEN (BR0 / ANTE stay for Treasure hunt, buys, Super Ante)
+        for name, cost, reel in (("base", 1.0, "BR0N"), ("ante", 3.0, "ANTEN")):
+            # base_book_plan {mode: (freegame quota, "0" quota, scatter mix)}: book counts only (the optimizer sets
+            # the real tier rates); the "basegame" books take the rest so the quotas sum to 1
+            fq, zq, mix = self.base_book_plan.get(name, (0.1, 0.4, self.base_book_scatter_mix))
+            boost = boost_books(name, reel)
+            bq = 1.0 - 0.001 - fq - zq - sum(d._quota for d in boost) if name in self.base_book_plan else 0.5
             self.bet_modes.append(BetMode(
                 name=name, cost=cost, rtp=self.rtp, max_win=maxwin,
                 auto_close_disabled=False, is_feature=True, is_buybonus=False,
                 distributions=[
                     Distribution(criteria="wincap", quota=0.001, win_criteria=maxwin,
                                  conditions=cond(reel, force_wincap=True)),
-                    Distribution(criteria="freegame", quota=0.1,
-                                 conditions=cond(reel, force_freegame=True,
-                                                 scatter_triggers=dict(self.base_book_scatter_mix))),
-                    Distribution(criteria="0", quota=0.4, win_criteria=0.0, conditions=cond(reel)),
-                    Distribution(criteria="basegame", quota=0.5, conditions=cond(reel)),
-                ] + boost_books(name, reel),
+                    Distribution(criteria="freegame", quota=fq,
+                                 conditions=cond(reel, force_freegame=True, scatter_triggers=dict(mix))),
+                    Distribution(criteria="0", quota=zq, win_criteria=0.0, conditions=cond(reel)),
+                    Distribution(criteria="basegame", quota=bq, conditions=cond(reel)),
+                ] + boost,
             ))
         # Super Ante (designer 2026-12-07): ante reel at cost 25; every round is a Bonus or pays 0 (the base game
         # pays nothing), so its books are Bonus / 0 / Max Win only
@@ -1129,8 +1146,10 @@ class GameConfig(Config):
         self.feature_heroic_chance = 0.5
         self.feature_mean_targets = {"heroic": 403.0, "treasure_hunt": 564.0}
         # Treasure hunt spins entering a Bonus (share of Treasure hunt spins, avg pay of the whole spin = its Treasure
-        # hunt part + the tier mean): 2.2 / 1 / 0.2 / 0.1 % (designer table); avg pay of Epic / Legendary measured ~+450
-        self.feature_bonus_entry = {"bonus": (0.022, 260.0), "super": (0.01, 720.0), "epic": (0.002, 2500.0),
+        # hunt part + the tier mean): 2.2 / 1 / 0.2 / 0.1 % (designer table); avg pay of Epic / Legendary measured ~+450.
+        # Bonus 260 -> 700 (user 2026-12-10): natural play pays ~705x (v5b books) / ~773x (20k sim), 260 forced the
+        # weights to cut its items to x0.4-0.9
+        self.feature_bonus_entry = {"bonus": (0.022, 700.0), "super": (0.01, 720.0), "epic": (0.002, 2500.0),
                                     "legendary": (0.001, 4300.0)}
         # Legendary (designer 2026-11-29): Wild Collect, starts at stage 1, chests >= blue, Treasure coins >= silver (5x)
         self.wild_collect_tiers = ("legendary",)
@@ -1227,17 +1246,35 @@ class GameConfig(Config):
         per 1,000 books, Epic / Legendary-heavy) reach the cap through a boosted normal Bonus. exact_weights then gives
         every Max Win book of a fence the same weight."""
         self.force_wincap_natural = True
-        self.force_wincap_boost = self.maxwin_boost_tables(4)
+        # user 2026-12-07 (variety, "Treasure + Clover may stay high but less alike"): each boosted book draws one
+        # profile per tier key before it is played and keeps it through its re-simulations, so slower profiles get
+        # their share of books too. {key: {profile: (k, weight)}}; k chosen so a profile reaches the cap within ~1-250
+        # sessions (tuning/results/maxwin_profiles_20261208_*.txt; "coins" / "wild" alone almost never do)
+        self.wincap_boost_profiles = {
+            "bonus": {"all": (4, 1)},
+            "super": {"all": (4, 1), "magnet": (20, 1), "golden": (20, 1), "chest": (8, 1)},
+            "epic": {"all": (4, 1), "clover": (20, 1), "golden": (20, 1), "magnet": (8, 1), "chest": (8, 1)},
+            "legendary": {"all": (4, 1), "clover": (8, 1), "golden": (8, 1), "magnet": (8, 1), "chest": (20, 1)},
+            "treasure_hunt": {"all": (4, 1), "clover": (8, 1), "magnet": (8, 1), "golden": (20, 1)},
+            "heroic": {"all": (4, 1), "chest": (20, 1)},
+        }
+        self.force_wincap_boost = {key: {p: self.maxwin_boost_tables(k, p)[key] for p, (k, _) in profs.items()}
+                                   for key, profs in self.wincap_boost_profiles.items()}
         epic_leg = {5: 50, 6: 50}
         # user 2026-12-07: base / ante Legendary Max Win at its exact rate too (it drifted to 0.12% / 0.24% of
         # Legendary sessions without its own fence)
         self.base_maxwin_fence_tiers_by_mode = {**self.base_maxwin_fence_tiers_by_mode,
                                                 "base": ("epic", "legendary"), "ante": ("epic", "legendary")}
-        self.wincap_boost_books = {"base": (0.001, {5: 50, 6: 50}), "ante": (0.001, {5: 50, 6: 50}), "super_ante": (0.001, epic_leg),
-                                   "feature": (0.001, None),
+        # user 2026-12-08: base / ante get 504,000 books (accurate base game) with more Epic / Legendary books (were
+        # ~1,700 / ~1,200 of 126,000): 10% Bonus books, Scatter 3/4/5/6 = 35/20/25/20 (~12,600 Epic / ~10,000
+        # Legendary). Book counts only, not game odds.
+        self.base_book_plan = {m: (0.1, 0.3, {3: 35, 4: 20, 5: 25, 6: 20}) for m in ("base", "ante")}
+        # 2 per 1,000 books (more Max Win books to spread over the profiles); buy3 keeps 1 (its Max Win is Normal)
+        self.wincap_boost_books = {"base": (0.002, {5: 50, 6: 50}), "ante": (0.002, {5: 50, 6: 50}), "super_ante": (0.002, epic_leg),
+                                   "feature": (0.002, None),
                                    # only tiers with their own Max Win fence (buy3: Normal only)
-                                   "buy3": (0.001, {3: 1}), "buy4": (0.001, {4: 40, 5: 30, 6: 30}),
-                                   "random_bonus": (0.001, {4: 40, 5: 30, 6: 30})}
+                                   "buy3": (0.001, {3: 1}), "buy4": (0.002, {4: 40, 5: 30, 6: 30}),
+                                   "random_bonus": (0.002, {4: 40, 5: 30, 6: 30})}
         # criteria names of those books (wincapx, gapwinx) per mode
         self.wincap_boost_criteria = {"base": ("epic", None), "ante": ("epic", None), "super_ante": ("wincap_epic", None),
                                       "feature": ("heroic", None), "buy3": ("super", "epic"),

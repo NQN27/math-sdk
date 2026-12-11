@@ -72,6 +72,8 @@ nguyên. Các cơ chế của v2 không có trong spec (HP người chơi, spin 
 3. **Payout lẻ** (0.15, 0.25, 1.25, 2.25…): bạn cho biết Stake mới không còn yêu cầu bội số 0.1. Bản SDK mới
    nhất của Stake trên GitHub (`utils/rgs_verification.py`) **vẫn kiểm tra** "Payout values must be in increments
    of 10", tức bội số 0.1x. Chưa làm tròn; cần xác nhận lại với Stake trước khi chạy bước kiểm tra định dạng.
+   **Đã xử lý (designer 2026-12-08):** upstream 2aa76e1 ("verification studio sync") vẫn giữ kiểm tra này. Paytable mới
+   chỉ có bội số 0.1x (`Paytable_2026-12-08.md`); book cả 7 mode được gen lại (v5).
 
 ## D. Cảnh báo cấu trúc (mục 7: báo những chỗ gây biến động lớn)
 - **Treasure gần như phủ kín bảng:** mỗi kết nối phá mọi bản sao của biểu tượng, nên khi Treasure kích hoạt đã có

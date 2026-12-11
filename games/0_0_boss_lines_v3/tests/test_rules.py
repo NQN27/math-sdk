@@ -28,7 +28,7 @@ def line1(gs):
 def test_best_of_wild_or_symbol(gs):
     set_board(gs, board_with_top("W W W H3 H4 L1"))
     (w,) = line1(gs)
-    assert (w["symbol"], w["kind"], w["win"]) == ("H3", 4, 2.25)
+    assert (w["symbol"], w["kind"], w["win"]) == ("H3", 4, 2.5)
 
 
 def test_six_wilds_pay_25(gs):
@@ -57,7 +57,7 @@ def test_line_factor_enhance_add_wild_mul_then_global(gs):
     assert gs.line_factor(w)[1] == 10
     gs.wild_mult = {(2, 0): 4}
     paid = gs.pay_lines([w])
-    assert paid == pytest.approx(1.25 * 5 * 4 * 5)  # 4x H1 = 1.25
+    assert paid == pytest.approx(1.5 * 5 * 4 * 5)  # 4x H1 = 1.5
 
 
 def test_global_zero_pays_as_one(gs):
@@ -1690,3 +1690,14 @@ def test_bonus_min_win_reroll_limit():
         assert not gs.bonus_below_floor  # second time: topped up
     finally:
         cfg.bonus_min_total_win_mode, cfg.bonus_min_total_win_rerolls = saved
+
+
+def test_force_key_after_lock():
+    """A force key first seen after the SDK locked the mode's keys (later batch) is accepted (2026-12-08)."""
+    from game_config import GameConfig
+    bm = GameConfig().bet_modes[0]
+    bm.add_force_key("a")
+    bm.lock_force_keys()
+    bm.add_force_key("b")
+    bm.lock_force_keys()
+    assert "b" in bm.get_force_keys()
