@@ -1,0 +1,89 @@
+
+base: Max Win 1 in 1,201,562 rounds, 1745 books; top 1 book 1.8%, top 5 2.1% of the Max Win weight; effective books 976.4
+    40.84%  Treasure + Clover vàng  (522 books)
+    24.84%  Treasure + Clover  (330 books)
+    15.16%  1 xu Treasure 25.000x  (213 books)
+    10.08%  túi rương x hệ số  (123 books)
+     4.85%  1 túi rương 25.000x  (505 books)
+     2.66%  nhiều nguồn, không nguồn nào ≥ 50%  (33 books)
+     1.56%  dòng x hệ số  (19 books)
+      legendary: 53.4% of Max Win -> Treasure + Clover vàng 44%, 1 xu Treasure 25.000x 28%, Treasure + Clover 27%, nhiều nguồn, không nguồn nào ≥ 50% 1%, túi rương x hệ số 0%, 1 túi rương 25.000x 0%
+      epic: 40.1% of Max Win -> Treasure + Clover vàng 39%, Treasure + Clover 26%, túi rương x hệ số 25%, nhiều nguồn, không nguồn nào ≥ 50% 6%, dòng x hệ số 4%, 1 xu Treasure 25.000x 1%
+      base game: 4.8% of Max Win -> 1 túi rương 25.000x 100%
+      super: 1.8% of Max Win -> Treasure + Clover vàng 100%
+
+ante: Max Win 1 in 252,116 rounds, 1425 books; top 1 book 0.1%, top 5 0.5% of the Max Win weight; effective books 1047.2
+    39.27%  Treasure + Clover vàng  (414 books)
+    24.98%  Treasure + Clover  (259 books)
+    16.92%  1 xu Treasure 25.000x  (194 books)
+    11.61%  túi rương x hệ số  (107 books)
+     3.96%  nhiều nguồn, không nguồn nào ≥ 50%  (37 books)
+     1.79%  1 túi rương 25.000x  (400 books)
+     1.47%  dòng x hệ số  (14 books)
+      legendary: 56.0% of Max Win -> Treasure + Clover vàng 44%, 1 xu Treasure 25.000x 30%, Treasure + Clover 25%, nhiều nguồn, không nguồn nào ≥ 50% 1%, túi rương x hệ số 1%
+      epic: 42.0% of Max Win -> Treasure + Clover vàng 35%, túi rương x hệ số 27%, Treasure + Clover 26%, nhiều nguồn, không nguồn nào ≥ 50% 8%, dòng x hệ số 3%, 1 xu Treasure 25.000x 0%
+      base game: 1.8% of Max Win -> 1 túi rương 25.000x 100%
+      super: 0.2% of Max Win -> Treasure + Clover vàng 50%, dòng x hệ số 25%, túi rương x hệ số 25%
+
+super_ante: Max Win 1 in 13,306 rounds, 407 books; top 1 book 0.4%, top 5 2.0% of the Max Win weight; effective books 307.5
+    39.81%  Treasure + Clover vàng  (108 books)
+    23.62%  Treasure + Clover  (66 books)
+    18.31%  1 xu Treasure 25.000x  (89 books)
+     6.98%  túi rương x hệ số  (26 books)
+     6.91%  1 túi rương 25.000x  (102 books)
+     3.78%  nhiều nguồn, không nguồn nào ≥ 50%  (14 books)
+     0.58%  dòng x hệ số  (2 books)
+      legendary: 66.5% of Max Win -> Treasure + Clover vàng 46%, 1 xu Treasure 25.000x 28%, Treasure + Clover 24%, 1 túi rương 25.000x 2%
+      epic: 33.4% of Max Win -> Treasure + Clover vàng 28%, Treasure + Clover 23%, túi rương x hệ số 21%, 1 túi rương 25.000x 16%, nhiều nguồn, không nguồn nào ≥ 50% 11%, dòng x hệ số 2%
+      bonus: 0.0% of Max Win -> 1 túi rương 25.000x 100%
+      super: 0.0% of Max Win -> túi rương x hệ số 47%, 1 túi rương 25.000x 30%, nhiều nguồn, không nguồn nào ≥ 50% 23%
+
+feature: Max Win 1 in 429 rounds, 504 books; top 1 book 0.4%, top 5 1.8% of the Max Win weight; effective books 389.3
+    34.38%  dòng x hệ số  (97 books)
+    17.44%  Treasure + Clover vàng  (110 books)
+    16.66%  túi rương x hệ số  (47 books)
+    14.11%  Treasure + Clover  (89 books)
+    13.52%  1 xu Treasure 25.000x  (150 books)
+     3.90%  1 túi rương 25.000x  (11 books)
+      heroic: 54.9% of Max Win -> dòng x hệ số 63%, túi rương x hệ số 30%, 1 túi rương 25.000x 7%
+      treasureHunt: 44.6% of Max Win -> Treasure + Clover vàng 38%, Treasure + Clover 31%, 1 xu Treasure 25.000x 30%
+      legendary: 0.3% of Max Win -> Treasure + Clover 50%, Treasure + Clover vàng 50%
+      bonus: 0.2% of Max Win -> Treasure + Clover vàng 100%
+
+buy3: Max Win 1 in 23,783 rounds, 594 books; top 1 book 0.7%, top 5 3.7% of the Max Win weight; effective books 212.8
+    44.14%  túi rương x hệ số  (123 books)
+    29.94%  1 túi rương 25.000x  (204 books)
+    19.26%  dòng x hệ số  (41 books)
+     3.14%  Treasure + Clover vàng  (33 books)
+     1.76%  Treasure + Clover  (22 books)
+     1.70%  nhiều nguồn, không nguồn nào ≥ 50%  (11 books)
+     0.06%  1 xu Treasure 25.000x  (160 books)
+      bonus: 86.3% of Max Win -> túi rương x hệ số 46%, 1 túi rương 25.000x 30%, dòng x hệ số 22%, nhiều nguồn, không nguồn nào ≥ 50% 1%
+      super: 11.0% of Max Win -> túi rương x hệ số 34%, Treasure + Clover vàng 24%, 1 túi rương 25.000x 20%, Treasure + Clover 15%, nhiều nguồn, không nguồn nào ≥ 50% 6%, 1 xu Treasure 25.000x 0%, dòng x hệ số 0%
+      epic: 1.4% of Max Win -> 1 túi rương 25.000x 60%, túi rương x hệ số 19%, Treasure + Clover vàng 18%, nhiều nguồn, không nguồn nào ≥ 50% 1%, dòng x hệ số 1%, Treasure + Clover 1%
+      legendary: 1.3% of Max Win -> 1 túi rương 25.000x 68%, Treasure + Clover vàng 21%, Treasure + Clover 7%, 1 xu Treasure 25.000x 4%
+
+buy4: Max Win 1 in 2,938 rounds, 905 books; top 1 book 1.2%, top 5 6.1% of the Max Win weight; effective books 169.9
+    24.69%  Treasure + Clover vàng  (219 books)
+    23.44%  túi rương x hệ số  (79 books)
+    22.60%  1 túi rương 25.000x  (204 books)
+    20.22%  Treasure + Clover  (125 books)
+     3.79%  1 xu Treasure 25.000x  (247 books)
+     2.75%  nhiều nguồn, không nguồn nào ≥ 50%  (16 books)
+     2.51%  dòng x hệ số  (15 books)
+      super: 57.7% of Max Win -> 1 túi rương 25.000x 31%, túi rương x hệ số 28%, Treasure + Clover 21%, Treasure + Clover vàng 19%, 1 xu Treasure 25.000x 0%, dòng x hệ số 0%
+      epic: 28.5% of Max Win -> túi rương x hệ số 26%, Treasure + Clover vàng 25%, Treasure + Clover 15%, 1 túi rương 25.000x 15%, nhiều nguồn, không nguồn nào ≥ 50% 9%, dòng x hệ số 9%, 1 xu Treasure 25.000x 1%
+      legendary: 13.8% of Max Win -> Treasure + Clover vàng 47%, Treasure + Clover 25%, 1 xu Treasure 25.000x 24%, 1 túi rương 25.000x 3%, túi rương x hệ số 0%, nhiều nguồn, không nguồn nào ≥ 50% 0%, dòng x hệ số 0%
+
+random_bonus: Max Win 1 in 1,123 rounds, 895 books; top 1 book 0.4%, top 5 2.2% of the Max Win weight; effective books 339.3
+    33.66%  Treasure + Clover vàng  (220 books)
+    19.92%  Treasure + Clover  (120 books)
+    14.70%  túi rương x hệ số  (77 books)
+    13.17%  1 xu Treasure 25.000x  (247 books)
+    10.72%  1 túi rương 25.000x  (203 books)
+     4.34%  dòng x hệ số  (15 books)
+     3.48%  nhiều nguồn, không nguồn nào ≥ 50%  (13 books)
+      legendary: 45.4% of Max Win -> Treasure + Clover vàng 43%, 1 xu Treasure 25.000x 28%, Treasure + Clover 26%, 1 túi rương 25.000x 2%, túi rương x hệ số 1%, nhiều nguồn, không nguồn nào ≥ 50% 0%, dòng x hệ số 0%
+      epic: 45.4% of Max Win -> Treasure + Clover vàng 26%, túi rương x hệ số 26%, 1 túi rương 25.000x 15%, Treasure + Clover 15%, dòng x hệ số 10%, nhiều nguồn, không nguồn nào ≥ 50% 8%, 1 xu Treasure 25.000x 1%
+      super: 9.0% of Max Win -> 1 túi rương 25.000x 30%, túi rương x hệ số 30%, Treasure + Clover vàng 25%, Treasure + Clover 15%, 1 xu Treasure 25.000x 1%, dòng x hệ số 0%
+      bonus: 0.2% of Max Win -> 1 túi rương 25.000x 100%

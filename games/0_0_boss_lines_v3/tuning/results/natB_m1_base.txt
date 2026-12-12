@@ -1,0 +1,10 @@
+  BR0N   w 0.97516 n 160000: win 23.80%  RTP 0.4602  bonus 1/2,353  super -  epic -  legendary -
+  BR0W   w 0.02470 n 40000: win 18.83%  RTP 0.3726  bonus 1/16  super 1/95  epic 1/1,081  legendary -
+  BR0H   w 0.00014 n 16000: win 0.52%  RTP 0.0063  bonus 1/7  super 1/3  epic 1/3  legendary 1/6
+[natB_m1_base] base mix
+  win spins   23.67%   target  23.81%   x 0.99
+  base RTP    0.4580    target  0.4794    x 0.96   (per win 1.935 vs 2.014, x0.96)
+  bonus      1 in       504   target 1 in       500   x 0.99
+  super      1 in     3,328   target 1 in     3,000   x 0.90
+  epic       1 in    13,969   target 1 in    15,075   x 1.08
+  legendary  1 in    41,634   target 1 in    45,918   x 1.10

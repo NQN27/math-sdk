@@ -1,0 +1,12 @@
+== base
+  legendary              books    9921  natural mean   3550.699x  needed   3418.367x  ratio  0.963
+  epic                   books   12571  natural mean   2009.209x  needed   1934.673x  ratio  0.963
+  super                  books   10128  natural mean    227.185x  needed    248.909x  ratio  1.096
+  freegame               books   17547  natural mean     86.353x  needed     91.000x  ratio  1.054
+  basegame               books  300888  natural mean      1.826x  needed      2.009x  ratio  1.101
+== ante
+  legendary              books    7900  natural mean   3527.515x  needed   3418.367x  ratio  0.969
+  epic                   books   10016  natural mean   2007.496x  needed   1934.673x  ratio  0.964
+  super                  books    8075  natural mean    229.264x  needed    249.906x  ratio  1.090
+  freegame               books   13784  natural mean     88.500x  needed     91.000x  ratio  1.028
+  basegame               books  238800  natural mean      1.806x  needed      2.030x  ratio  1.124

@@ -1,0 +1,8 @@
+[natB_cfg] base n=200000
+  win spins   23.70%   target  23.81%   x 1.00
+  base RTP    0.4611    target  0.4794    x 0.96   (per win 1.945 vs 2.014)
+  bonus      1 in       485   target 1 in       500   x 1.03
+  super      1 in     3,448   target 1 in     3,000   x 0.87
+  epic       1 in     8,000   target 1 in    15,075   x 1.88
+  legendary  1 in    50,000   target 1 in    45,918   x 0.92
+  source {'lines': 0.3032, 'wildcoin': 0.0, 'chest': 0.0, 'treasure': 0.1594}

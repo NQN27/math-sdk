@@ -902,7 +902,7 @@ class GameConfig(Config):
         self.lit_reset_after_treasure_tiers = ['bonus']
 
         # ---- Reels ------------------------------------------------------------------
-        reel_files = ["BR0", "ANTE", "BR0N", "ANTEN", "HERO", "BON_S1", "BON_S2", "BON_S3", "BON_S4", "BON_S5", "BON_E",
+        reel_files = ["BR0", "ANTE", "BR0N", "ANTEN", "BR0W", "BR0H", "ANTEW", "ANTEH", "HERO", "BON_S1", "BON_S2", "BON_S3", "BON_S4", "BON_S5", "BON_E",
                       "SUP_S2", "SUP_S3", "SUP_S4", "SUP_S5", "SUP_E", "EPI_S3", "EPI_S4", "EPI_S5", "EPI_E",
                       "SUPX_S1", "SUPX_S2", "SUPX_S3", "SUPX_S4", "SUPX_S5", "SUPX_E", "EPX_S1", "EPX_S2", "EPX_S3", "EPX_S4", "EPX_S5", "EPX_E",
                       "LEG_1", "LEG_2", "LEG_3", "LEG_4", "LEG_5", "LEG_6", "TH"]
@@ -929,7 +929,9 @@ class GameConfig(Config):
 
         # ---- Bet modes ----------------------------------------------------------------
         def cond(base_reel, **extra):
-            c = {"reel_weights": {self.basegame_type: {base_reel: 1}, self.freegame_type: {"BON_S1": 1}},
+            # a dict base_reel is a weighted mix of base-game reels (natB, 2026-12-11)
+            c = {"reel_weights": {self.basegame_type: dict(base_reel) if isinstance(base_reel, dict) else {base_reel: 1},
+                                  self.freegame_type: {"BON_S1": 1}},
                  "force_wincap": False, "force_freegame": False}
             c.update(extra)
             return c
@@ -955,7 +957,12 @@ class GameConfig(Config):
         self.base_book_scatter_mix = getattr(self, "base_book_scatter_mix", None) or {3: 60, 4: 25, 5: 15}
         self.bet_modes = []
         # option A (user 2026-12-10): base / ante spins use BR0N / ANTEN (BR0 / ANTE stay for Treasure hunt, buys, Super Ante)
-        for name, cost, reel in (("base", 1.0, "BR0N"), ("ante", 3.0, "ANTEN")):
+        # natB (user 2026-12-11, fix base Bonus rate + base-game pay): each base / ante spin draws one reel - cold (most
+        # spins), warm (Super) or hot (Epic / Legendary) Scatter density - so natural play hits every tier rate and the
+        # base-game fence (tuning/results/natB_m1_*.txt, nat_mix.py)
+        self.base_reel_mix = {"base": {"BR0N": 97386, "BR0W": 2600, "BR0H": 14},
+                              "ante": {"ANTEN": 97228, "ANTEW": 2720, "ANTEH": 52}}
+        for name, cost, reel in (("base", 1.0, self.base_reel_mix["base"]), ("ante", 3.0, self.base_reel_mix["ante"])):
             # base_book_plan {mode: (freegame quota, "0" quota, scatter mix)}: book counts only (the optimizer sets
             # the real tier rates); the "basegame" books take the rest so the quotas sum to 1
             fq, zq, mix = self.base_book_plan.get(name, (0.1, 0.4, self.base_book_scatter_mix))

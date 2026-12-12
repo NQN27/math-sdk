@@ -42,6 +42,14 @@ def _setup(overrides):
             # a new reel name copies the spec of spec["from"] (e.g. a Super stage-1 reel built from BON_S1)
             full = {**gen_reels.REEL_SPECS[spec.get("from", name)], **{k: v for k, v in spec.items() if k != "from"}}
             cfg.reels[name] = [gen_reels.build_column(name, c, full) for c in range(6)]
+    # {"_reel_weights": {"base": {"BR0N": 0.98, "BR0W": 0.02}}}: base-game reel mix of a bet mode (natB tuning,
+    # 2026-12-11: cold / warm / hot Scatter reels); applies to every distribution of the mode
+    reel_weights = overrides.pop("_reel_weights", None) if isinstance(overrides, dict) else None
+    for bm in cfg.bet_modes if reel_weights else []:
+        if bm.get_name() in reel_weights:
+            for d in bm.get_distributions():
+                d._conditions["reel_weights"] = {**d._conditions["reel_weights"],
+                                                 cfg.basegame_type: dict(reel_weights[bm.get_name()])}
     def numkeys(base, table):  # JSON keys are strings; match the base table's key types (recursively)
         if not (isinstance(base, dict) and isinstance(table, dict)):
             return table

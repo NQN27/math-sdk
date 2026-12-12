@@ -1,0 +1,6 @@
+h1:  win spins 21.57% target 23.81% x 0.91 base RTP 0.5834 target 0.4794 x 1.22 (per win 2.704 vs 2.014, x1.34)  clear 1/703 {'lines': 0.367, 'treasure': 0.217}
+h2:  win spins 21.25% target 23.81% x 0.89 base RTP 0.6230 target 0.4794 x 1.30 (per win 2.932 vs 2.014, x1.46)  clear 1/581 {'lines': 0.399, 'treasure': 0.225}
+h3:  win spins 24.03% target 23.81% x 1.01 base RTP 0.5521 target 0.4794 x 1.15 (per win 2.298 vs 2.014, x1.14)  clear 1/901 {'lines': 0.352, 'treasure': 0.2}
+h4:  win spins 23.36% target 23.81% x 0.98 base RTP 0.6256 target 0.4794 x 1.30 (per win 2.678 vs 2.014, x1.33)  clear 1/744 {'lines': 0.415, 'treasure': 0.211}
+h5:  win spins 24.57% target 23.81% x 1.03 base RTP 0.4693 target 0.4794 x 0.98 (per win 1.910 vs 2.014, x0.95)  clear 1/1391 {'lines': 0.301, 'treasure': 0.169}
+h6:  win spins 22.62% target 23.81% x 0.95 base RTP 0.4714 target 0.4794 x 0.98 (per win 2.084 vs 2.014, x1.04)  clear 1/1361 {'lines': 0.311, 'treasure': 0.161}
